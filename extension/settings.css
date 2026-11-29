@@ -238,11 +238,28 @@ html[data-theme="light"] .picker-code-badge { background: var(--pearl-accent-sof
 .bridge-row-actions { display: flex; flex: 0 0 auto; gap: 6px; margin-left: auto; }
 .bridge-row-action { display: grid; width: 44px; height: 44px; min-height: 44px; place-items: center; padding: 0; color: var(--pearl-secondary); }
 .bridge-row-action svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
-.bridge-row-action.copy-bridge .copied-icon { display: none; }
-.bridge-row-action.copy-bridge.is-copied .copy-icon { display: none; }
-.bridge-row-action.copy-bridge.is-copied .copied-icon { display: block; }
-.bridge-row-action.remove-bridge { color: var(--pearl-secondary); }
-.bridge-row-action.is-copied { border-color: var(--pearl-accent-border); color: var(--pearl-accent); background: var(--pearl-accent-soft); }
+.bridge-actions-menu { position: relative; flex: 0 0 auto; }
+.bridge-actions-menu > summary { list-style: none; cursor: pointer; }
+.bridge-actions-menu > summary::-webkit-details-marker { display: none; }
+.bridge-actions-menu > summary::marker { content: ""; }
+.bridge-action-menu { position: absolute; z-index: 40; top: calc(100% + 8px); right: 0; display: flex; width: max-content; min-width: 236px; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--pearl-border); border-radius: 18px; background: var(--pearl-surface); box-shadow: 0 16px 40px rgb(0 0 0 / 32%); }
+.bridge-action-menu-item { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: flex-start; gap: 14px; padding: 0 12px; border: 0; border-radius: 10px; color: var(--pearl-text); background: transparent; font: inherit; font-size: 15px; font-weight: 600; text-align: start; cursor: pointer; }
+.bridge-action-menu-item:hover:not(:disabled) { background: var(--pearl-accent-soft); }
+.bridge-action-menu-item:disabled { opacity: .52; cursor: default; }
+.bridge-action-menu-icon { display: grid; width: 24px; height: 24px; flex: 0 0 24px; place-items: center; color: currentColor; }
+.bridge-action-menu-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
+.bridge-action-menu-item.copy-bridge .copied-icon { display: none; }
+.bridge-action-menu-item.copy-bridge.is-copied .copy-icon { display: none; }
+.bridge-action-menu-item.copy-bridge.is-copied .copied-icon { display: block; }
+.bridge-action-menu-item.is-copied { color: var(--pearl-accent); background: var(--pearl-accent-soft); }
+.bridge-action-menu-divider { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--pearl-border); }
+.bridge-action-menu-item.remove-bridge { color: var(--pearl-error); }
+.bridge-action-menu-item.remove-bridge:hover:not(:disabled) { background: var(--pearl-error-soft); }
+.bridge-ping[data-testing="true"] { color: var(--pearl-accent); }
+.bridge-ping[data-testing="true"] .ping-bars i { animation: bridge-ping-pulse .8s ease-in-out infinite alternate; background: var(--pearl-accent); }
+.bridge-ping[data-testing="true"] .ping-bars i:nth-child(2) { animation-delay: .15s; }
+.bridge-ping[data-testing="true"] .ping-bars i:nth-child(3) { animation-delay: .3s; }
+@keyframes bridge-ping-pulse { to { opacity: .35; } }
 .bridge-list-empty { margin: 0; padding: 24px; border: 1px dashed var(--pearl-border); border-radius: 16px; color: var(--pearl-muted); text-align: center; }
 .clipboard-status { min-height: 20px; margin: 0; color: var(--pearl-muted); font-size: 13px; }
 .clipboard-status:empty { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; }
@@ -417,6 +434,14 @@ html[data-theme="light"] .method-card-copy span { color: var(--pearl-secondary);
 html[data-theme="light"] .method-card[aria-checked="true"] .method-card-copy span { color: var(--pearl-secondary); }
 html[data-theme="light"] .quiet-button, html[data-theme="light"] .request-button, html[data-theme="light"] .bridge-row-action { border-color: var(--pearl-border); color: var(--pearl-text); }
 html[data-theme="light"] .quiet-button:hover, html[data-theme="light"] .request-button:hover, html[data-theme="light"] .bridge-row-action:hover { border-color: var(--pearl-accent-border); background: var(--pearl-accent-soft); }
+html[data-theme="light"] .bridge-action-menu { border-color: var(--pearl-border); background: #fff; box-shadow: 0 16px 40px rgb(20 20 45 / 16%); }
+html[data-theme="light"] .bridge-action-menu-item { color: var(--pearl-text); }
+html[data-theme="light"] .bridge-action-menu-item:hover:not(:disabled) { background: var(--pearl-accent-soft); }
+html[data-theme="light"] .bridge-action-menu-divider { background: var(--pearl-border); }
+html[data-theme="light"] .bridge-action-menu-item.remove-bridge { color: var(--pearl-error); }
+html[data-theme="light"] .bridge-action-menu-item.remove-bridge:hover:not(:disabled) { background: var(--pearl-error-soft); }
+html[data-theme="light"] .bridge-ping[data-testing="true"] { color: var(--pearl-accent); }
+html[data-theme="light"] .bridge-ping[data-testing="true"] .ping-bars i { background: var(--pearl-accent); }
 html[data-theme="light"] .bridge-list-actions .quiet-button[aria-busy="true"] { border-color: var(--pearl-accent-border); color: var(--pearl-accent); background: var(--pearl-accent-soft); }
 html[data-theme="light"] #copyAllBridges.is-copied { border-color: var(--pearl-accent-border); color: var(--pearl-accent); background: var(--pearl-accent-soft); }
 html[data-theme="light"] .danger-button { color: var(--pearl-error); }
@@ -507,6 +532,7 @@ html[data-theme="light"] .diagnostics-body pre { color: var(--pearl-secondary); 
 
 @media (prefers-reduced-motion: reduce) {
   #pingBridges[aria-busy="true"] .ping-loading-icon circle { animation: none; opacity: 1; transform: none; }
+  .bridge-ping[data-testing="true"] .ping-bars i { animation: none; opacity: 1; }
 }
 html[data-theme="light"] .connection-details-body pre { color: var(--pearl-secondary); background: var(--pearl-accent-soft); }
 
@@ -683,6 +709,14 @@ html[data-theme="dim"] .method-card-copy span { color: var(--pearl-secondary); }
 html[data-theme="dim"] .method-card[aria-checked="true"] .method-card-copy span { color: var(--pearl-secondary); }
 html[data-theme="dim"] .quiet-button, html[data-theme="dim"] .request-button, html[data-theme="dim"] .bridge-row-action { border-color: var(--pearl-border); color: var(--pearl-text); }
 html[data-theme="dim"] .quiet-button:hover, html[data-theme="dim"] .request-button:hover, html[data-theme="dim"] .bridge-row-action:hover { border-color: var(--pearl-border); background: var(--pearl-surface); }
+html[data-theme="dim"] .bridge-action-menu { border-color: var(--pearl-border); background: var(--pearl-surface); box-shadow: 0 16px 40px rgb(0 0 0 / 40%); }
+html[data-theme="dim"] .bridge-action-menu-item { color: var(--pearl-text); }
+html[data-theme="dim"] .bridge-action-menu-item:hover:not(:disabled) { background: var(--pearl-surface); }
+html[data-theme="dim"] .bridge-action-menu-divider { background: var(--pearl-border); }
+html[data-theme="dim"] .bridge-action-menu-item.remove-bridge { color: var(--pearl-error); }
+html[data-theme="dim"] .bridge-action-menu-item.remove-bridge:hover:not(:disabled) { background: var(--pearl-error-soft); }
+html[data-theme="dim"] .bridge-ping[data-testing="true"] { color: var(--pearl-accent); }
+html[data-theme="dim"] .bridge-ping[data-testing="true"] .ping-bars i { background: var(--pearl-accent); }
 html[data-theme="dim"] .bridge-list-actions .quiet-button[aria-busy="true"] { border-color: var(--pearl-accent-border); color: var(--pearl-accent); background: var(--pearl-accent-soft); }
 html[data-theme="dim"] #copyAllBridges.is-copied { border-color: var(--pearl-accent-border); color: var(--pearl-accent); background: var(--pearl-accent-soft); }
 html[data-theme="dim"] .danger-button { color: #e9a3a3; }

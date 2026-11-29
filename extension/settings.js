@@ -64,6 +64,7 @@ let selectedMode = "snowflake";
 let bridgeLines = [];
 let disabledBridgeLines = new Set();
 let pingResults = new Map();
+let pingingBridgeLines = new Set();
 let countryResults = new Map();
 let isPingingBridges = false;
 let isCopyingAllBridges = false;
@@ -462,6 +463,9 @@ function bridgeNumberForLine(line, index) {
 }
 
 function pingDescription(line) {
+  if (isPingingBridges || pingingBridgeLines.has(line)) {
+    return { label: t("Pinging"), level: 0, timeout: false };
+  }
   const result = pingResults.get(line);
   if (result === undefined) return { label: t("Not tested"), level: 0, timeout: false };
   if (result === null) return { label: t("Timed out"), level: 0, timeout: true };
@@ -469,22 +473,67 @@ function pingDescription(line) {
   return { label: result < 0.05 ? "<0.1 ms" : `${result.toFixed(1)} ms`, level, timeout: false };
 }
 
-function makeIconButton(className, label, svg) {
+function makeMenuItem(className, accessibleLabel, visibleLabel, svg) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = `bridge-row-action ${className}`;
-  button.setAttribute("aria-label", label);
-  button.title = label;
-  button.innerHTML = svg;
+  button.className = `bridge-action-menu-item ${className}`;
+  button.setAttribute("aria-label", accessibleLabel);
+  const icon = document.createElement("span");
+  icon.className = "bridge-action-menu-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML = svg;
+  const label = document.createElement("span");
+  label.textContent = visibleLabel;
+  button.append(icon, label);
   return button;
 }
 
+async function measureBridgePing(line, reportedLatency) {
+  if (Number.isFinite(reportedLatency)) return reportedLatency;
+  const urlMatch = line.match(/\burl=https:\/\/([^/\s]+)/i);
+  if (!urlMatch) return null;
+  const startedAt = Date.now();
+  try {
+    await fetch(`https://${urlMatch[1]}`, {
+      method: "HEAD",
+      mode: "no-cors",
+      signal: AbortSignal.timeout(4500)
+    });
+    return Date.now() - startedAt;
+  } catch {
+    return null;
+  }
+}
+
+function pingSingleBridge(line) {
+  if (!bridgeLines.includes(line) || !isBridgeLineValid(line)
+    || isPingingBridges || pingingBridgeLines.has(line)) return;
+  pingingBridgeLines.add(line);
+  renderBridgeList();
+  chrome.runtime.sendMessage({ type: "pingBridges", bridges: line }, async (result) => {
+    if (chrome.runtime.lastError || !result?.ok || !Array.isArray(result.results)) {
+      pingingBridgeLines.delete(line);
+      renderBridgeList();
+      showClipboardStatus(result?.error || t("Could not ping bridges."), "error");
+      return;
+    }
+    const bridgeResult = result.results.find((entry) => entry.line === line);
+    const latency = await measureBridgePing(line, bridgeResult?.latencyMs);
+    pingingBridgeLines.delete(line);
+    if (bridgeLines.includes(line)) pingResults.set(line, latency);
+    renderBridgeList();
+  });
+}
+
 function renderBridgeList() {
+  const openMenu = bridgeListNode.querySelector(".bridge-actions-menu[open]");
+  const openMenuLine = openMenu?.closest(".settings-bridge-item")?.dataset.bridgeLine;
+  const restoreMenuFocus = openMenu?.querySelector("summary") === document.activeElement;
   bridgeListNode.replaceChildren();
   bridgeCountNode.textContent = String(bridgeLines.length);
   bridgeSummaryCountNode.textContent = t("{n} saved", { n: bridgeLines.length });
   bridgeSectionHeadingNode.hidden = bridgeLines.length === 0;
-  pingButton.disabled = isPingingBridges;
+  pingButton.disabled = isPingingBridges || pingingBridgeLines.size > 0;
   copyAllButton.disabled = isCopyingAllBridges;
   clearButton.disabled = false;
   if (!bridgeLines.length) {
@@ -515,6 +564,7 @@ function renderBridgeList() {
     const item = document.createElement("article");
     item.className = "settings-bridge-item";
     item.dataset.bridgeIndex = String(index);
+    item.dataset.bridgeLine = line;
     item.dataset.enabled = String(enabled);
     if (connected) item.dataset.connected = "true";
 
@@ -609,7 +659,9 @@ function renderBridgeList() {
     pingNode.className = "bridge-ping";
     pingNode.dataset.level = String(ping.level);
     pingNode.dataset.timeout = String(ping.timeout);
+    pingNode.dataset.testing = String(isPingingBridges || pingingBridgeLines.has(line));
     pingNode.setAttribute("aria-label", t("Ping: {label}", { label: ping.label }));
+    pingNode.setAttribute("aria-busy", String(isPingingBridges || pingingBridgeLines.has(line)));
     const bars = document.createElement("span");
     bars.className = "ping-bars";
     bars.setAttribute("aria-hidden", "true");
@@ -648,7 +700,22 @@ function renderBridgeList() {
 
     const actions = document.createElement("div");
     actions.className = "bridge-row-actions";
-    const copyButton = makeIconButton("copy-bridge", t("Copy Bridge {n}", { n: numberLabel }), '<svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h3"/></svg><svg class="copied-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>');
+    const actionMenu = document.createElement("details");
+    actionMenu.className = "bridge-actions-menu";
+    actionMenu.open = line === openMenuLine;
+    const menuTrigger = document.createElement("summary");
+    menuTrigger.className = "bridge-row-action bridge-actions-trigger";
+    menuTrigger.setAttribute("aria-label", t("Bridge actions"));
+    menuTrigger.title = t("Bridge actions");
+    menuTrigger.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>';
+    if (restoreMenuFocus && line === openMenuLine) {
+      menuTrigger.dataset.restoreFocus = "true";
+    }
+    const menu = document.createElement("div");
+    menu.className = "bridge-action-menu";
+    menu.setAttribute("role", "group");
+    menu.setAttribute("aria-label", t("Bridge actions"));
+    const copyButton = makeMenuItem("copy-bridge", t("Copy Bridge {n}", { n: numberLabel }), t("Copy bridge line"), '<svg class="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h3"/></svg><svg class="copied-icon" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>');
     copyButton.addEventListener("click", async () => {
       copyButton.disabled = true;
       try {
@@ -674,7 +741,15 @@ function renderBridgeList() {
         copyButton.disabled = false;
       }
     });
-    const removeButton = makeIconButton("remove-bridge", `Remove Bridge ${numberLabel}`, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>');
+    const testButton = makeMenuItem("test-bridge", t("Test now"), t("Test now"), '<svg viewBox="0 0 24 24"><path d="M2 12h4l3-8 5 16 3-8h5"/></svg>');
+    testButton.disabled = !valid || isPingingBridges || pingingBridgeLines.has(line);
+    testButton.addEventListener("click", () => {
+      actionMenu.open = false;
+      pingSingleBridge(line);
+    });
+    const menuDivider = document.createElement("hr");
+    menuDivider.className = "bridge-action-menu-divider";
+    const removeButton = makeMenuItem("remove-bridge", t("Remove bridge"), t("Remove bridge"), '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>');
     removeButton.addEventListener("click", () => {
       if (!window.confirm(t("Remove Bridge {n}? This will save the change.", { n: numberLabel }))) return;
       bridgeLines.splice(index, 1);
@@ -685,11 +760,30 @@ function renderBridgeList() {
       markDirty();
       saveBridgeList(t("Bridge removed and saved. Changes apply the next time you connect."));
     });
-    actions.append(copyButton, removeButton);
+    menu.append(copyButton, testButton, menuDivider, removeButton);
+    actionMenu.append(menuTrigger, menu);
+    actions.append(actionMenu);
     item.append(number, main, successNode, pingNode, toggle, actions);
     bridgeListNode.append(item);
   });
+  if (restoreMenuFocus && openMenuLine) {
+    bridgeListNode.querySelector('.bridge-actions-trigger[data-restore-focus="true"]')?.focus({ preventScroll: true });
+  }
 }
+
+document.addEventListener("click", (event) => {
+  const clickedMenu = event.target.closest?.(".bridge-actions-menu");
+  bridgeListNode.querySelectorAll(".bridge-actions-menu[open]").forEach((menu) => {
+    if (menu !== clickedMenu) menu.open = false;
+  });
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const openMenu = bridgeListNode.querySelector(".bridge-actions-menu[open]");
+  if (!openMenu) return;
+  openMenu.open = false;
+  openMenu.querySelector("summary")?.focus();
+});
 
 function storedPreferences() {
   const enabledLines = allEnabledLines();
@@ -1090,12 +1184,13 @@ clearButton.addEventListener("click", () => {
 });
 
 pingButton.addEventListener("click", () => {
-  if (!bridgeLines.length || isPingingBridges) return;
+  if (!bridgeLines.length || isPingingBridges || pingingBridgeLines.size > 0) return;
   const pingStartedAt = Date.now();
   isPingingBridges = true;
   pingButtonLabel.textContent = t("Pinging");
   pingButton.disabled = true;
   pingButton.setAttribute("aria-busy", "true");
+  renderBridgeList();
   const finishPinging = () => {
     const remainingBusyTime = 500 - (Date.now() - pingStartedAt);
     setTimeout(() => {
@@ -1115,18 +1210,9 @@ pingButton.addEventListener("click", () => {
     }
     const latencies = new Map(result.results.map(({ line, latencyMs }) => [line, Number.isFinite(latencyMs) ? latencyMs : null]));
     countryResults = new Map(result.results.map(({ line, countryCode }) => [line, countryCode || ""]));
-    // For WebTunnel bridges the native helper pings the placeholder IP (always null).
-    // Measure latency in JS by fetching the url= host directly.
     await Promise.all(result.results.map(async ({ line }) => {
-      if (latencies.get(line) !== null) return;
-      const urlMatch = line.match(/\burl=https:\/\/([^/\s]+)/i);
-      if (!urlMatch) return;
-      const host = urlMatch[1];
-      const start = Date.now();
-      try {
-        await fetch(`https://${host}`, { method: "HEAD", mode: "no-cors", signal: AbortSignal.timeout(4500) });
-        latencies.set(line, Date.now() - start);
-      } catch { /* still null = timed out */ }
+      const latency = await measureBridgePing(line, latencies.get(line));
+      latencies.set(line, latency);
     }));
     pingResults = latencies;
     renderBridgeList();
