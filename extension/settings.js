@@ -1389,9 +1389,9 @@ readPreferences().then(sendStatus);
     ? "https://addons.mozilla.org/firefox/addon/tor-connect/"
     : "https://chromewebstore.google.com/detail/bpakflmhpekikajckcncjgknbjebhkjm";
   if (rateLink) rateLink.href = storeUrl;
-  if (communityVersion) communityVersion.textContent = t("Version {version}", { version: chrome.runtime.getManifest().version });
 
   function renderCommunitySection() {
+    if (communityVersion) communityVersion.textContent = t("Version {version}", { version: chrome.runtime.getManifest().version });
     if (!rateLink || !storeNameChip) return;
     const storeName = isFirefox ? t("Firefox Add-ons") : t("Chrome Web Store");
     rateLink.setAttribute("aria-label", t("Rate Tor Connect on {store}, opens in a new tab", { store: storeName }));
