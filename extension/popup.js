@@ -929,7 +929,10 @@ async function advanceToNextRoute({ automatic = false } = {}) {
         siteCheckFailoverPreviousCheckAt = 0;
         siteCheckFailoverPreviousSites = [];
       }
-      renderSiteCheck(currentResult, { dispatchAutoFailover: false });
+      renderSiteCheck(currentResult, {
+        dispatchAutoFailover: false,
+        displayState: connectionRevealPending && currentResult.state === "connected" ? "starting" : currentResult.state,
+      });
     }
   }
 }
