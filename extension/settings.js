@@ -529,6 +529,10 @@ function renderBridgeList() {
   const openMenu = bridgeListNode.querySelector(".bridge-actions-menu[open]");
   const openMenuLine = openMenu?.closest(".settings-bridge-item")?.dataset.bridgeLine;
   const restoreMenuFocus = openMenu?.querySelector("summary") === document.activeElement;
+  const focusedMenuAction = openMenu?.contains(document.activeElement)
+    && document.activeElement.matches(".bridge-action-menu-item")
+    ? ["copy-bridge", "test-bridge", "remove-bridge"].find((action) => document.activeElement.classList.contains(action))
+    : "";
   bridgeListNode.replaceChildren();
   bridgeCountNode.textContent = String(bridgeLines.length);
   bridgeSummaryCountNode.textContent = t("{n} saved", { n: bridgeLines.length });
@@ -708,7 +712,7 @@ function renderBridgeList() {
     menuTrigger.setAttribute("aria-label", t("Bridge actions"));
     menuTrigger.title = t("Bridge actions");
     menuTrigger.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>';
-    if (restoreMenuFocus && line === openMenuLine) {
+    if ((restoreMenuFocus || focusedMenuAction) && line === openMenuLine) {
       menuTrigger.dataset.restoreFocus = "true";
     }
     const menu = document.createElement("div");
@@ -766,8 +770,13 @@ function renderBridgeList() {
     item.append(number, main, successNode, pingNode, toggle, actions);
     bridgeListNode.append(item);
   });
-  if (restoreMenuFocus && openMenuLine) {
-    bridgeListNode.querySelector('.bridge-actions-trigger[data-restore-focus="true"]')?.focus({ preventScroll: true });
+  if ((restoreMenuFocus || focusedMenuAction) && openMenuLine) {
+    const restoredTrigger = bridgeListNode.querySelector('.bridge-actions-trigger[data-restore-focus="true"]');
+    const restoredAction = focusedMenuAction
+      ? restoredTrigger?.closest(".settings-bridge-item")
+        ?.querySelector(`.bridge-action-menu-item.${focusedMenuAction}`)
+      : null;
+    (restoredAction && !restoredAction.disabled ? restoredAction : restoredTrigger)?.focus({ preventScroll: true });
   }
 }
 
