@@ -3003,6 +3003,15 @@ html[data-theme] body.popup-page .orbit-card[data-globe-rotating="true"] .globe-
 html[data-theme] body.popup-page .orbit-card[data-globe-rotating="true"] .globe-country-skin circle { fill: url(#globeConnectedGradient) !important; }
 html[data-theme] body.popup-page .site-check-summary.is-passed,
 html[data-theme] body.popup-page .site-check-sheet.is-passed .site-check-close strong { color: var(--pearl-secondary); }
+
+/* Keep localized RTL labels in Vazirmatn even when their LTR counterparts use mono. */
+html[dir="rtl"] body.popup-page .bottom-card-status,
+html[dir="rtl"] body.popup-page .site-check-meta,
+html[dir="rtl"] body.popup-page .stats-rail-cap,
+html[dir="rtl"] body.popup-page .summary-route small.is-label {
+  font-family: inherit;
+  letter-spacing: 0;
+}
 html[data-theme] body.popup-page button.connection-method-option[aria-checked="true"],
 html[data-theme] body.popup-page button.connection-method-option[aria-checked="true"]:hover {
   color: var(--pearl-method-selected);
