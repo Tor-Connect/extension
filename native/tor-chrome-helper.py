@@ -108,6 +108,7 @@ class Helper:
         self.targets: list[dict] = []
         self.current_index: int | None = None
         self.last_attributable_bridge_index: int | None = None
+        self.final_failure_bridge_identity: dict | None = None
         self.bridge_activity: str | None = None
         self.built_circuits: dict[str, int] = {}
         self.exit_relay_candidates: set[str] = set()
@@ -213,6 +214,8 @@ class Helper:
                 if self.state == "connected":
                     code = self.country_code(target["address"])
                     if code: payload["bridgeCountryCode"] = code
+        if self.state == "failed" and self.final_failure_bridge_identity:
+            payload.update(self.final_failure_bridge_identity)
         if self.bridge_activity: payload["bridgeActivity"] = self.bridge_activity
         payload["builtCircuitCount"] = len(self.built_circuits)
         payload["exitRelayDebug"] = {
@@ -402,6 +405,7 @@ class Helper:
                 self.process = process; self.targets = targets
                 self.current_index = targets[0]["index"] if len(targets) == 1 else None
                 self.last_attributable_bridge_index = self.current_index
+                self.final_failure_bridge_identity = None
                 self.bridge_activity = None; self.connected_at = None; self.state = "starting"; self.message = "Starting Tor…"
                 self.bootstrap_progress = -1
                 self.built_circuits = {}; self.exit_relay_candidates = set(); self.exit_relay_lookups_in_progress = set(); self.reconnect_since = None
@@ -1009,7 +1013,7 @@ class Helper:
                 self.reconnect_since = None
                 if self.state == "connected":
                     self.recovery_attempt_since = None
-                if self.auto_recovery_tried and not self.recovery_stable_since:
+                if (self.auto_recovery_tried or self.auto_recovery_unattributed_attempts) and not self.recovery_stable_since:
                     self.recovery_stable_since = time.monotonic()
             elif self.selected_exit_circuit_id:
                 self.current_index = None
@@ -1024,7 +1028,7 @@ class Helper:
                 self.reconnect_since = None
                 if self.state == "connected":
                     self.recovery_attempt_since = None
-                if self.auto_recovery_tried and not self.recovery_stable_since:
+                if (self.auto_recovery_tried or self.auto_recovery_unattributed_attempts) and not self.recovery_stable_since:
                     self.recovery_stable_since = time.monotonic()
             elif built:
                 self.current_index = None
@@ -1136,7 +1140,7 @@ class Helper:
                 # fire because recovery_attempt_since is None and state != "connected".
                 if self.state == "connected":
                     self.recovery_attempt_since = None
-                if self.auto_recovery_tried and not self.recovery_stable_since:
+                if (self.auto_recovery_tried or self.auto_recovery_unattributed_attempts) and not self.recovery_stable_since:
                     self.recovery_stable_since = time.monotonic()
         elif status in {"CLOSED", "FAILED", "DESTROYED"}:
             with self.lock:
@@ -1220,6 +1224,17 @@ class Helper:
             attributable_index = self.current_index
             if attributable_index not in self.auto_recovery_indices:
                 attributable_index = self.last_attributable_bridge_index
+            failed_bridge_identity = None
+            if attributable_index is not None:
+                target = next((item for item in self.targets if item["index"] == attributable_index), None)
+                if target:
+                    failed_bridge_identity = {
+                        "currentBridgeIndex": target["index"],
+                        "bridgeTransport": target["transport"],
+                        "bridgeAddress": target["address"],
+                    }
+                    if target.get("fingerprint"):
+                        failed_bridge_identity["bridgeFingerprint"] = target["fingerprint"]
             current = next((position for position, bridge_index in enumerate(self.auto_recovery_indices)
                             if bridge_index == attributable_index), -1)
             tried = set(self.auto_recovery_tried)
@@ -1262,6 +1277,7 @@ class Helper:
                     self.state = "failed"
                     self.message = "Saved bridges could not restore the connection. Try connecting again."
                     self.last_error = self.message
+                    self.final_failure_bridge_identity = failed_bridge_identity
                 return True
             self.stop(preserve_auto_recovery=True)
             result = self.start("manual", "\n".join(bridges), None,
@@ -1305,6 +1321,7 @@ class Helper:
         with self.lock:
             self.process = None; self.state = "disconnected"; self.message = "Tor stopped."
             self.last_error = None; self.targets = []; self.current_index = None; self.last_attributable_bridge_index = None
+            self.final_failure_bridge_identity = None
             self.bridge_activity = None; self.built_circuits = {}; self.exit_relay_candidates = set(); self.reconnect_since = None
             self.exit_relay_ip = ""; self.exit_relay_country = ""; self.exit_relay_circuit_id = ""
             self.selected_exit_circuit_id = ""

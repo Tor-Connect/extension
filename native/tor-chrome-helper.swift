@@ -26,6 +26,7 @@ final class Helper {
     private var bridgeTargets: [BridgeTarget] = []
     private var currentBridgeIndex: Int?
     private var lastAttributableBridgeIndex: Int?
+    private var finalFailureBridgeIdentity: [String: Any]?
     private var bridgeActivity: String?
     private var builtCircuits: [String: Int] = [:]
     private var exitRelayCandidates: Set<String> = []
@@ -153,6 +154,9 @@ final class Helper {
             if state == "connected", let country = countryCode(for: target.address) {
                 payload["bridgeCountryCode"] = country
             }
+        }
+        if state == "failed", let finalFailureBridgeIdentity {
+            payload.merge(finalFailureBridgeIdentity) { _, new in new }
         }
         if state == "connected", !exitRelayIp.isEmpty,
            !selectedExitCircuitId.isEmpty, exitRelayCircuitId == selectedExitCircuitId {
@@ -477,6 +481,7 @@ final class Helper {
             bridgeTargets = configuredBridgeTargets
             currentBridgeIndex = configuredBridgeTargets.count == 1 ? configuredBridgeTargets[0].index : nil
             lastAttributableBridgeIndex = currentBridgeIndex
+            finalFailureBridgeIdentity = nil
             bridgeActivity = nil
             builtCircuits = [:]
             exitRelayCandidates = []
@@ -1218,7 +1223,9 @@ final class Helper {
             bridgeActivity = "connected"
             reconnectSince = nil
             if state == "connected" { recoveryAttemptSince = nil }
-            if !autoRecoveryTried.isEmpty && recoveryStableSince == nil { recoveryStableSince = Date() }
+            if (!autoRecoveryTried.isEmpty || autoRecoveryUnattributedAttempts > 0) && recoveryStableSince == nil {
+                recoveryStableSince = Date()
+            }
         } else if !selectedExitCircuitId.isEmpty {
             currentBridgeIndex = nil
             bridgeActivity = "connected"
@@ -1232,7 +1239,9 @@ final class Helper {
             bridgeActivity = "connected"
             reconnectSince = nil
             if state == "connected" { recoveryAttemptSince = nil }
-            if !autoRecoveryTried.isEmpty && recoveryStableSince == nil { recoveryStableSince = Date() }
+            if (!autoRecoveryTried.isEmpty || autoRecoveryUnattributedAttempts > 0) && recoveryStableSince == nil {
+                recoveryStableSince = Date()
+            }
         } else if !built.isEmpty {
             currentBridgeIndex = nil
             bridgeActivity = "connected"
@@ -1276,7 +1285,9 @@ final class Helper {
             // then stalls with no further log output, maybeAutoRecover would never
             // fire because recoveryAttemptSince is nil and state != "connected".
             if state == "connected" { recoveryAttemptSince = nil }
-            if !autoRecoveryTried.isEmpty && recoveryStableSince == nil { recoveryStableSince = Date() }
+            if (!autoRecoveryTried.isEmpty || autoRecoveryUnattributedAttempts > 0) && recoveryStableSince == nil {
+                recoveryStableSince = Date()
+            }
             lock.unlock()
         } else if ["CLOSED", "FAILED", "DESTROYED"].contains(status) {
             lock.lock()
@@ -1451,6 +1462,7 @@ final class Helper {
         if !autoRecoveryIndices.contains(attributableIndex ?? -1) {
             attributableIndex = lastAttributableBridgeIndex
         }
+        var failedBridgeIdentity: [String: Any]?
         let current = autoRecoveryIndices.firstIndex(of: attributableIndex ?? -1) ?? -1
         var tried = autoRecoveryTried
         if current >= 0 {
@@ -1464,6 +1476,17 @@ final class Helper {
         let unknownAttemptsExhausted = current < 0
             && autoRecoveryUnattributedAttempts > maxUnattributedRecoveryAttempts
         let exhausted = remainingPositions.isEmpty || unknownAttemptsExhausted
+        if exhausted, let attributableIndex,
+           let target = bridgeTargets.first(where: { $0.index == attributableIndex }) {
+            failedBridgeIdentity = [
+                "currentBridgeIndex": target.index,
+                "bridgeTransport": target.transport,
+                "bridgeAddress": target.address
+            ]
+            if let fingerprint = target.fingerprint {
+                failedBridgeIdentity?["bridgeFingerprint"] = fingerprint
+            }
+        }
         if exhausted {
             bridgeActivity = "failed"
             self.reconnectSince = nil
@@ -1494,6 +1517,7 @@ final class Helper {
             state = "failed"
             message = "Saved bridges could not restore the connection. Try connecting again."
             lastError = message
+            finalFailureBridgeIdentity = failedBridgeIdentity
             lock.unlock()
             return true
         }
@@ -1561,7 +1585,7 @@ final class Helper {
         let savedRecoveryStableSince = preserveAutoRecovery ? recoveryStableSince : nil
         lock.unlock()
         if let process, process.isRunning { process.terminate(); process.waitUntilExit() }
-        lock.lock(); tor = nil; state = "disconnected"; message = "Tor stopped."; lastError = nil; bridgeTargets = []; currentBridgeIndex = nil; lastAttributableBridgeIndex = nil; bridgeActivity = nil; builtCircuits = [:]; exitRelayCandidates = []; exitRelayLookupsInProgress = []; controlMonitorState = "stopped"; controlMonitorError = nil; controlSnapshotCount = 0; exitNodesApplied = false; exitRelayIp = ""; exitRelayCountry = ""; exitRelayCircuitId = ""; selectedExitCircuitId = ""; reconnectSince = nil; autoRecoveryBridges = savedRecoveryBridges; autoRecoveryIndices = savedRecoveryIndices; autoRecoveryTried = savedRecoveryTried; autoRecoveryUnattributedAttempts = savedUnattributedAttempts; autoRecoveryInProgress = savedRecoveryInProgress; recoveryAttemptSince = savedRecoveryAttemptSince; recoveryStableSince = savedRecoveryStableSince; connectedAt = nil; stopping = false; lock.unlock()
+        lock.lock(); tor = nil; state = "disconnected"; message = "Tor stopped."; lastError = nil; bridgeTargets = []; currentBridgeIndex = nil; lastAttributableBridgeIndex = nil; finalFailureBridgeIdentity = nil; bridgeActivity = nil; builtCircuits = [:]; exitRelayCandidates = []; exitRelayLookupsInProgress = []; controlMonitorState = "stopped"; controlMonitorError = nil; controlSnapshotCount = 0; exitNodesApplied = false; exitRelayIp = ""; exitRelayCountry = ""; exitRelayCircuitId = ""; selectedExitCircuitId = ""; reconnectSince = nil; autoRecoveryBridges = savedRecoveryBridges; autoRecoveryIndices = savedRecoveryIndices; autoRecoveryTried = savedRecoveryTried; autoRecoveryUnattributedAttempts = savedUnattributedAttempts; autoRecoveryInProgress = savedRecoveryInProgress; recoveryAttemptSince = savedRecoveryAttemptSince; recoveryStableSince = savedRecoveryStableSince; connectedAt = nil; stopping = false; lock.unlock()
     }
 
     private func executable(named name: String) -> URL? {
