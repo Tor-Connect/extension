@@ -426,7 +426,7 @@ class Helper:
                 self.auto_recovery_in_progress = (recovery_bridges is not None or
                     (mode == "manual" and selected_index is None and bool(auto_bridges)))
                 self.recovery_attempt_since = time.monotonic() if self.auto_recovery_in_progress else None
-                if recovery_bridges is None: self.recovery_stable_since = None
+                self.recovery_stable_since = None
                 self.diagnostics = []; self.last_error = None; self.stopping = False
             threading.Thread(target=self.read_output, args=(process,), daemon=True).start()
             threading.Thread(target=self.monitor_control, args=(targets, process), daemon=True).start()
@@ -991,6 +991,8 @@ class Helper:
                 return []
             had_built_circuits = bool(self.built_circuits)
             self.built_circuits = built
+            if not built:
+                self.recovery_stable_since = None
             self.exit_relay_candidates = candidates
             if (self.selected_exit_circuit_id not in built
                     and self.selected_exit_circuit_id not in candidates):
@@ -1020,6 +1022,8 @@ class Helper:
                 self.last_attributable_bridge_index = None
                 self.bridge_activity = "connected"
                 self.reconnect_since = None
+                if (self.auto_recovery_tried or self.auto_recovery_unattributed_attempts) and not self.recovery_stable_since:
+                    self.recovery_stable_since = time.monotonic()
             elif mapped_indices:
                 if self.current_index not in mapped_indices:
                     self.current_index = mapped_indices[0]
@@ -1035,6 +1039,8 @@ class Helper:
                 self.last_attributable_bridge_index = None
                 self.bridge_activity = "connected"
                 self.reconnect_since = None
+                if (self.auto_recovery_tried or self.auto_recovery_unattributed_attempts) and not self.recovery_stable_since:
+                    self.recovery_stable_since = time.monotonic()
             elif had_built_circuits or self.state == "connected":
                 self.current_index = None
                 self.bridge_activity = "trying"
@@ -1147,6 +1153,8 @@ class Helper:
                 if self.process is not process:
                     return
                 closed_bridge_index = self.built_circuits.pop(circuit_id, 0)
+                if not self.built_circuits:
+                    self.recovery_stable_since = None
                 self.exit_relay_candidates.discard(circuit_id)
                 if (circuit_id == self.selected_exit_circuit_id
                         or circuit_id == self.exit_relay_circuit_id):
@@ -1311,7 +1319,7 @@ class Helper:
             auto_tried = set(self.auto_recovery_tried) if preserve_auto_recovery else set()
             recovery_in_progress = self.auto_recovery_in_progress if preserve_auto_recovery else False
             recovery_attempt_since = self.recovery_attempt_since if preserve_auto_recovery else None
-            stable_since = self.recovery_stable_since if preserve_auto_recovery else None
+            stable_since = None
             unattributed_attempts = self.auto_recovery_unattributed_attempts if preserve_auto_recovery else 0
         if process and process.poll() is None:
             process.terminate()

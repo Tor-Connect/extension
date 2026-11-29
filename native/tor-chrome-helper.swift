@@ -505,7 +505,7 @@ final class Helper {
             if configuredRecoveryBridges == nil { autoRecoveryUnattributedAttempts = 0 }
             autoRecoveryInProgress = configuredRecoveryBridges != nil || (mode == "manual" && selectedBridgeIndex == nil && !autoBridges.isEmpty)
             recoveryAttemptSince = autoRecoveryInProgress ? Date() : nil
-            if configuredRecoveryBridges == nil { recoveryStableSince = nil }
+            recoveryStableSince = nil
             let shouldStartRecoveryWatchdog = !autoRecoveryBridges.isEmpty
             recoveryGeneration += 1
             let watchdogGeneration = recoveryGeneration
@@ -1204,6 +1204,7 @@ final class Helper {
         guard tor === sessionProcess else { lock.unlock(); return [] }
         let hadBuiltCircuits = !builtCircuits.isEmpty
         builtCircuits = built
+        if built.isEmpty { recoveryStableSince = nil }
         exitRelayCandidates = candidates
         if !built.keys.contains(selectedExitCircuitId) && !candidates.contains(selectedExitCircuitId) {
             selectedExitCircuitId = ""
@@ -1230,6 +1231,9 @@ final class Helper {
             currentBridgeIndex = nil
             bridgeActivity = "connected"
             reconnectSince = nil
+            if (!autoRecoveryTried.isEmpty || autoRecoveryUnattributedAttempts > 0) && recoveryStableSince == nil {
+                recoveryStableSince = Date()
+            }
         } else if let firstMapped = mappedIndices.first {
             let activeBridgeIsMapped = currentBridgeIndex.map { mappedIndices.contains($0) } ?? false
             if !activeBridgeIsMapped {
@@ -1246,6 +1250,9 @@ final class Helper {
             currentBridgeIndex = nil
             bridgeActivity = "connected"
             reconnectSince = nil
+            if (!autoRecoveryTried.isEmpty || autoRecoveryUnattributedAttempts > 0) && recoveryStableSince == nil {
+                recoveryStableSince = Date()
+            }
         } else if hadBuiltCircuits || state == "connected" {
             currentBridgeIndex = nil
             bridgeActivity = "trying"
@@ -1293,6 +1300,7 @@ final class Helper {
             lock.lock()
             guard tor === sessionProcess else { lock.unlock(); return }
             builtCircuits.removeValue(forKey: id)
+            if builtCircuits.isEmpty { recoveryStableSince = nil }
             exitRelayCandidates.remove(id)
             if id == selectedExitCircuitId || id == exitRelayCircuitId {
                 exitRelayIp = ""; exitRelayCountry = ""; exitRelayCircuitId = ""
@@ -1582,7 +1590,7 @@ final class Helper {
         let savedUnattributedAttempts = preserveAutoRecovery ? autoRecoveryUnattributedAttempts : 0
         let savedRecoveryInProgress = preserveAutoRecovery ? autoRecoveryInProgress : false
         let savedRecoveryAttemptSince = preserveAutoRecovery ? recoveryAttemptSince : nil
-        let savedRecoveryStableSince = preserveAutoRecovery ? recoveryStableSince : nil
+        let savedRecoveryStableSince: Date? = nil
         lock.unlock()
         if let process, process.isRunning { process.terminate(); process.waitUntilExit() }
         lock.lock(); tor = nil; state = "disconnected"; message = "Tor stopped."; lastError = nil; bridgeTargets = []; currentBridgeIndex = nil; lastAttributableBridgeIndex = nil; finalFailureBridgeIdentity = nil; bridgeActivity = nil; builtCircuits = [:]; exitRelayCandidates = []; exitRelayLookupsInProgress = []; controlMonitorState = "stopped"; controlMonitorError = nil; controlSnapshotCount = 0; exitNodesApplied = false; exitRelayIp = ""; exitRelayCountry = ""; exitRelayCircuitId = ""; selectedExitCircuitId = ""; reconnectSince = nil; autoRecoveryBridges = savedRecoveryBridges; autoRecoveryIndices = savedRecoveryIndices; autoRecoveryTried = savedRecoveryTried; autoRecoveryUnattributedAttempts = savedUnattributedAttempts; autoRecoveryInProgress = savedRecoveryInProgress; recoveryAttemptSince = savedRecoveryAttemptSince; recoveryStableSince = savedRecoveryStableSince; connectedAt = nil; stopping = false; lock.unlock()
