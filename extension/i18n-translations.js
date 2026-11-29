@@ -703,7 +703,7 @@
       "minutes": "دقیقه",
       "While connected, Tor Connect checks whether sites are reachable.": "وقتی متصل هستید، تور کانکت بررسی می‌کند که سایت‌ها در دسترس هستند یا نه.",
       "Next automatic check in {time}": "بررسی خودکار بعدی تا {time}",
-      "Sites aren't loading · trying another bridge": "سایت‌ها بارگیری نمی‌شوند · در حال امتحان پل دیگری",
+      "Sites aren't loading · trying another bridge": "سایت‌ها بارگیری نمی‌شوند · امتحان پل دیگر",
       "Connection method": "روش اتصال",
       "Connection needs attention": "اتصال نیاز به بررسی دارد",
       "Connection unavailable": "اتصال در دسترس نیست",
