@@ -1064,7 +1064,7 @@ function rollText(node, newText) {
   node.replaceChildren(...spans);
 }
 
-function updateLiveStats(result = {}, siteCheckResult = result) {
+function updateLiveStats(result = {}, siteCheckResult = result, siteCheckDisplayState = siteCheckResult.state) {
   const now = Date.now();
   const down = Number(result.downloadBytes), up = Number(result.uploadBytes);
   const rate = (value, oldValue) => Number.isFinite(value) && Number.isFinite(oldValue) && lastStatsSample && now > lastStatsSample.time
@@ -1158,11 +1158,11 @@ function updateLiveStats(result = {}, siteCheckResult = result) {
     };
   }
   if (Number.isFinite(down) || Number.isFinite(up)) lastStatsSample = { down, up, time: now };
-  renderSiteCheck(siteCheckResult);
+  renderSiteCheck(siteCheckResult, { displayState: siteCheckDisplayState });
 }
 
 const SITE_CHECK_NAMES = ["torproject.org", "tor-connect.github.io"];
-function renderSiteCheck(result = {}, { dispatchAutoFailover = true } = {}) {
+function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayState = result.state } = {}) {
   const sites = Array.isArray(result.siteChecks) ? result.siteChecks : [];
   const total = SITE_CHECK_NAMES.length;
   const replacementConnected = result.state === "connected"
@@ -1225,7 +1225,7 @@ function renderSiteCheck(result = {}, { dispatchAutoFailover = true } = {}) {
       }, 3200);
     }
   }
-  siteCheckSummaryNode.hidden = !connected && !failoverAwaitingCheck;
+  siteCheckSummaryNode.hidden = displayState !== "connected" || (!connected && !failoverAwaitingCheck);
   siteCheckBadgeNode.setAttribute("aria-label", t("Review site check: {summary}", { summary: checkSummary }));
   siteCheckSummaryNode.setAttribute("aria-label", t("Review site check: {summary}", { summary: checkSummary }));
   siteCheckBadgeNode.innerHTML = pending
@@ -2127,7 +2127,7 @@ function renderResult(result) {
   renderErrorDetails(currentResult);
   syncBridgeAttemptTimer(currentResult.state);
   syncConnectedDuration(visualResult);
-  updateLiveStats(visualResult, { ...currentResult, state: visualResult.state });
+  updateLiveStats(visualResult, currentResult, visualResult.state);
   if (result?.helperOutdated) {
     popupMainNode.dataset.view = "helper-outdated";
     outdatedPanelNode.hidden = false;
