@@ -21,9 +21,16 @@ $transport = Get-ChildItem -LiteralPath $runtime -Filter 'lyrebird.exe' -File -R
 if (-not $tor -or -not $transport) { throw 'The bundle does not contain tor.exe and lyrebird.exe.' }
 
 Copy-Item (Join-Path $PSScriptRoot 'Register-NativeHost.ps1') (Join-Path $payload 'Register-NativeHost.ps1')
-py -3 -m pip install --user pyinstaller
+$python = (Get-Command python.exe -ErrorAction Stop).Source
+$pythonBitness = (& $python -c "import struct; print(struct.calcsize('P') * 8)").Trim()
+if ($LASTEXITCODE -ne 0) { throw 'Could not determine the selected Python interpreter bitness.' }
+$expectedPythonBitness = if ($Architecture -eq 'x86') { '32' } else { '64' }
+if ($pythonBitness -ne $expectedPythonBitness) {
+    throw "The selected Python interpreter is $pythonBitness-bit, but the requested helper architecture is $Architecture."
+}
+& $python -m pip install --user pyinstaller
 if ($LASTEXITCODE -ne 0) { throw 'Could not install PyInstaller.' }
-py -3 -m PyInstaller --onefile --clean --noconfirm --name tor-chrome-helper `
+& $python -m PyInstaller --onefile --clean --noconfirm --name tor-chrome-helper `
     --distpath $payload --workpath (Join-Path $dist 'pyinstaller-work') `
     (Join-Path $root 'native\tor-chrome-helper.py')
 if ($LASTEXITCODE -ne 0) { throw 'Could not build the Windows native helper.' }
