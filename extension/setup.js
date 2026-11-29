@@ -24,9 +24,6 @@ document.querySelector("#setupEyebrow").textContent = platformName === "mac"
   : t("ONE-TIME {platform} SETUP", { platform: platformName.toUpperCase() });
 document.querySelector("h1").textContent = t("Connect your browser through Tor");
 document.querySelector("#setupIntro").textContent = t("A small companion app installs Tor on this computer and connects it to your browser. You only need to set it up once.");
-document.querySelector("#osDetected").textContent = platformName === "unknown"
-  ? t("Choose your device")
-  : t("{os} detected", { os: platformName === "mac" ? "macOS" : platformName[0].toUpperCase() + platformName.slice(1) });
 document.querySelector("#blockedHelpChip").textContent = platformName === "mac" ? t("macOS blocked the setup app")
   : platformName === "windows" ? t("Windows blocked the setup app")
     : platformName === "linux" ? t("The Linux installer won’t open") : t("The setup app won’t open");
