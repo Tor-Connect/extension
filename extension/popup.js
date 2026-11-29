@@ -929,9 +929,7 @@ async function advanceToNextRoute({ automatic = false } = {}) {
         siteCheckFailoverPreviousCheckAt = 0;
         siteCheckFailoverPreviousSites = [];
       }
-      if (failoverCancellationToken === automaticFailoverCancellationToken) {
-        renderSiteCheck(currentResult, { dispatchAutoFailover: false });
-      }
+      renderSiteCheck(currentResult, { dispatchAutoFailover: false });
     }
   }
 }
@@ -1066,7 +1064,7 @@ function rollText(node, newText) {
   node.replaceChildren(...spans);
 }
 
-function updateLiveStats(result = {}) {
+function updateLiveStats(result = {}, siteCheckResult = result) {
   const now = Date.now();
   const down = Number(result.downloadBytes), up = Number(result.uploadBytes);
   const rate = (value, oldValue) => Number.isFinite(value) && Number.isFinite(oldValue) && lastStatsSample && now > lastStatsSample.time
@@ -1104,7 +1102,7 @@ function updateLiveStats(result = {}) {
   if (hasExitIp) {
     summaryName.textContent = result.exitRelayIp;
     summaryAddr.textContent = t("The address websites see");
-    summaryAddr.classList.remove("is-label");
+    summaryAddr.classList.add("is-label");
   } else {
     summaryName.textContent = snowflake ? t("Snowflake") : (result.currentBridgeIndex ? t("Bridge {n}", { n: result.currentBridgeIndex }) : t("Bridge"));
     summaryAddr.textContent = snowflake ? t("Volunteer proxy") : (result.bridgeAddress || "");
@@ -1160,7 +1158,7 @@ function updateLiveStats(result = {}) {
     };
   }
   if (Number.isFinite(down) || Number.isFinite(up)) lastStatsSample = { down, up, time: now };
-  renderSiteCheck(result);
+  renderSiteCheck(siteCheckResult);
 }
 
 const SITE_CHECK_NAMES = ["torproject.org", "tor-connect.github.io"];
@@ -2129,7 +2127,7 @@ function renderResult(result) {
   renderErrorDetails(currentResult);
   syncBridgeAttemptTimer(currentResult.state);
   syncConnectedDuration(visualResult);
-  updateLiveStats(visualResult);
+  updateLiveStats(visualResult, currentResult);
   if (result?.helperOutdated) {
     popupMainNode.dataset.view = "helper-outdated";
     outdatedPanelNode.hidden = false;
