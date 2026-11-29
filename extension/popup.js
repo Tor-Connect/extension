@@ -2127,7 +2127,7 @@ function renderResult(result) {
   renderErrorDetails(currentResult);
   syncBridgeAttemptTimer(currentResult.state);
   syncConnectedDuration(visualResult);
-  updateLiveStats(visualResult, currentResult);
+  updateLiveStats(visualResult, { ...currentResult, state: visualResult.state });
   if (result?.helperOutdated) {
     popupMainNode.dataset.view = "helper-outdated";
     outdatedPanelNode.hidden = false;
