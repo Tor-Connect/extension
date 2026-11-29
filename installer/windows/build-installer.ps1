@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$ExtensionId,
-    [Parameter(Mandatory = $true)][string]$BundleArchive
+    [Parameter(Mandatory = $true)][string]$BundleArchive,
+    [ValidateSet('x64', 'x86')][string]$Architecture = 'x64'
 )
 $ErrorActionPreference = 'Stop'
 if ($ExtensionId -notmatch '^[a-p]{32}$') { throw 'Invalid Chrome extension ID.' }
@@ -37,5 +38,6 @@ $compilerPath = if ($compiler) { $compiler.Source } else {
 }
 if (-not $compilerPath) { throw 'Inno Setup 6 is required to create the Windows installer.' }
 & $compilerPath "/DExtensionId=$ExtensionId" "/DPayloadDir=$payload" "/DAppVersion=$version" `
+    "/DOutputBaseFilename=Tor-Connect-Setup-Windows-$Architecture" `
     (Join-Path $PSScriptRoot 'TorConnectSetup.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup could not build the Windows installer.' }

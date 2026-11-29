@@ -7,6 +7,9 @@
 #ifndef AppVersion
   #define AppVersion "0.1.0"
 #endif
+#ifndef OutputBaseFilename
+  #define OutputBaseFilename "Tor-Connect-Setup-Windows-x64"
+#endif
 
 [Setup]
 AppId={{C494E9C0-6D71-4EA0-BB6B-4E20CBF4E744}
@@ -18,7 +21,7 @@ DefaultGroupName=Tor Connect
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\..\dist
-OutputBaseFilename=Tor-Connect-Setup-Windows-x64
+OutputBaseFilename={#OutputBaseFilename}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

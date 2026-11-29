@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -lt 2 || $# -gt 3 ]]; then
-  echo "Usage: $0 <Chrome extension ID> <verified Linux Tor Expert Bundle .tar.gz> [output directory]" >&2
+if [[ $# -lt 2 || $# -gt 4 ]]; then
+  echo "Usage: $0 <Chrome extension ID> <verified Linux Tor Expert Bundle .tar.gz> [output directory] [amd64|arm64]" >&2
   exit 2
 fi
 
 extension_id="$1"
 bundle_archive="$(realpath "$2")"
 output_dir="${3:-$(cd "$(dirname "$0")/../../dist" && pwd -P)}"
+architecture="${4:-amd64}"
+case "$architecture" in
+  amd64|arm64) ;;
+  *) echo "Unsupported Debian architecture: $architecture" >&2; exit 2 ;;
+esac
+filename_architecture="x64"
+if [[ "$architecture" == "arm64" ]]; then filename_architecture="arm64"; fi
 root_dir="$(cd "$(dirname "$0")/../.." && pwd -P)"
 version="$(curl --fail --location --silent --show-error --retry 3 \
   'https://aus1.torproject.org/torbrowser/update_3/release/downloads.json' \
@@ -87,12 +94,12 @@ Package: tor-connect-setup
 Version: $version
 Section: net
 Priority: optional
-Architecture: amd64
+Architecture: $architecture
 Depends: python3
 Maintainer: Tor Connect
 Description: Tor Connect companion runtime for Chrome and Firefox
  Installs the Tor Expert Bundle and local browser native messaging helpers.
 CONTROL
 
-dpkg-deb --root-owner-group --build "$package_root" "$output_dir/Tor-Connect-Setup-Linux-x64.deb"
-echo "Built $output_dir/Tor-Connect-Setup-Linux-x64.deb"
+dpkg-deb --root-owner-group --build "$package_root" "$output_dir/Tor-Connect-Setup-Linux-$filename_architecture.deb"
+echo "Built $output_dir/Tor-Connect-Setup-Linux-$filename_architecture.deb"
