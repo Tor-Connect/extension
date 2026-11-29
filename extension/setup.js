@@ -10,8 +10,6 @@ function setupVersionOk(v) {
   return pa >= pb;
 }
 const macInstallerDownloadUrl = `${releaseDownloadBase}/Tor-Connect-Setup-macOS.zip`;
-const windowsInstallerDownloadUrl = `${releaseDownloadBase}/Tor-Connect-Setup-Windows-x64.exe`;
-const linuxInstallerDownloadUrl = `${releaseDownloadBase}/Tor-Connect-Setup-Linux-x64.deb`;
 const platform = String(navigator.userAgentData?.platform || navigator.platform || "").toLowerCase();
 const platformName = platform.includes("win") ? "windows"
   : platform.includes("linux") ? "linux"
@@ -26,9 +24,6 @@ document.querySelector("#setupEyebrow").textContent = platformName === "mac"
   : t("ONE-TIME {platform} SETUP", { platform: platformName.toUpperCase() });
 document.querySelector("h1").textContent = t("Connect your browser through Tor");
 document.querySelector("#setupIntro").textContent = t("A small companion app installs Tor on this computer and connects it to your browser. You only need to set it up once.");
-document.querySelector("#osDetected").textContent = platformName === "unknown"
-  ? t("Choose your device")
-  : t("{os} detected", { os: platformName === "mac" ? "macOS" : platformName[0].toUpperCase() + platformName.slice(1) });
 document.querySelector("#blockedHelpChip").textContent = platformName === "mac" ? t("macOS blocked the setup app")
   : platformName === "windows" ? t("Windows blocked the setup app")
     : platformName === "linux" ? t("The Linux installer won’t open") : t("The setup app won’t open");
@@ -48,22 +43,50 @@ if (platformName === "linux") {
   setupInstructions.textContent = t("It includes Tor and sets up the helper for your browser.");
 }
 
-const installerByPlatform = {
-  mac: ["#macInstallerDownload", macInstallerDownloadUrl, "Tor-Connect-Setup-macOS.zip"],
-  windows: ["#windowsInstallerDownload", windowsInstallerDownloadUrl, "Tor-Connect-Setup-Windows-x64.exe"],
-  linux: ["#linuxInstallerDownload", linuxInstallerDownloadUrl, "Tor-Connect-Setup-Linux-x64.deb"]
-};
-const installer = installerByPlatform[platformName];
-if (installer) {
-  const [selector, url, filename] = installer;
-  const link = document.querySelector(selector);
-  if (url) {
+async function getMachineArchitecture() {
+  const uaData = navigator.userAgentData;
+  if (typeof uaData?.getHighEntropyValues === "function") {
+    try {
+      const values = await uaData.getHighEntropyValues(["architecture", "bitness"]);
+      if (values.architecture) {
+        const architecture = values.architecture.toLowerCase();
+        if (architecture === "x86" && values.bitness === "64") return "x86_64";
+        if (architecture === "arm" && values.bitness === "64") return "arm64";
+        return architecture;
+      }
+    } catch {}
+  }
+  const agent = `${navigator.userAgent || ""} ${navigator.platform || ""}`.toLowerCase();
+  if (/aarch64|arm64/.test(agent)) return "arm64";
+  if (/x86_64|win64|wow64|amd64/.test(agent)) return "x86_64";
+  if (/i686|i386|win32|x86/.test(agent)) return "x86";
+  return "";
+}
+
+getMachineArchitecture().then((installerArchitecture) => {
+  const windowsArchitecture = ["x86", "i386", "i686"].includes(installerArchitecture) ? "x86"
+    : ["x86_64", "x64"].includes(installerArchitecture) ? "x64" : "";
+  const linuxArchitecture = ["arm64", "aarch64"].includes(installerArchitecture) ? "arm64"
+    : ["x86_64", "x64"].includes(installerArchitecture) ? "amd64" : "";
+  const installerByPlatform = {
+    mac: ["#macInstallerDownload", macInstallerDownloadUrl, "Tor-Connect-Setup-macOS.zip"],
+    windows: windowsArchitecture && ["#windowsInstallerDownload",
+      `${releaseDownloadBase}/Tor-Connect-Setup-Windows-${windowsArchitecture}.exe`,
+      `Tor-Connect-Setup-Windows-${windowsArchitecture}.exe`],
+    linux: linuxArchitecture && ["#linuxInstallerDownload",
+      `${releaseDownloadBase}/Tor-Connect-Setup-Linux-${linuxArchitecture === "amd64" ? "x64" : "arm64"}.deb`,
+      `Tor-Connect-Setup-Linux-${linuxArchitecture === "amd64" ? "x64" : "arm64"}.deb`]
+  };
+  const installer = installerByPlatform[platformName];
+  if (installer) {
+    const [selector, url, filename] = installer;
+    const link = document.querySelector(selector);
     link.href = url;
     link.download = filename;
     link.hidden = false;
     document.querySelector("#installerUnavailable").hidden = true;
   }
-}
+});
 if (platformName === "unknown") {
   document.querySelector("#setupEyebrow").textContent = t("ONE-TIME SETUP");
   setupInstructions.textContent = t("Open this page in your browser on the computer you want to set up.");

@@ -82,6 +82,9 @@ const siteCheckBadgeNode = document.querySelector("#siteCheckBadge");
 const siteCheckSummaryNode = document.querySelector("#siteCheckSummary");
 const siteCheckRowsNode = document.querySelector("#siteCheckRows");
 const siteCheckCountNode = document.querySelector("#siteCheckCount");
+const siteCheckRetestWrapNode = document.querySelector(".site-check-retest-wrap");
+const siteCheckFailoverProgressNode = document.querySelector("#siteCheckFailoverProgress");
+const siteCheckFailoverProgressTextNode = document.querySelector("#siteCheckFailoverProgressText");
 const retestCountdownNode = document.querySelector("#retestCountdown");
 const nextRouteNode = document.querySelector("#nextRoute");
 // Bridges sheet
@@ -169,6 +172,7 @@ let automaticFailoverCancellationToken = 0;
 let siteCheckFailoverAwaitingCheck = false;
 let siteCheckFailoverPreviousConnectionId;
 let siteCheckFailoverPreviousCheckAt = 0;
+let siteCheckFailoverPreviousSites = [];
 const t = (key, params) => (globalThis.torI18n?.t || ((s) => s))(key, params);
 const MAX_ENABLED_BRIDGES = 20;
 const LAST_MANUAL_BRIDGE_ID_KEY = "torConnectLastManualBridgeIdentity";
@@ -775,6 +779,7 @@ document.querySelector("#retestSites").addEventListener("click", async (event) =
 });
 async function advanceToNextRoute({ automatic = false } = {}) {
   if (siteCheckFailoverInProgress) return;
+  const failoverCancellationToken = automaticFailoverCancellationToken;
   const entries = preferences.mode === "manual" ? allBridgeEntries() : [];
   const enabledEntries = preferences.mode === "manual" ? bridgeEntries() : [];
   let automaticNextLine;
@@ -821,13 +826,18 @@ async function advanceToNextRoute({ automatic = false } = {}) {
     siteCheckFailoverAwaitingCheck = true;
     siteCheckFailoverPreviousConnectionId = currentResult.connectedAt;
     siteCheckFailoverPreviousCheckAt = Number(currentResult.connectivityCheckNextAt) || 0;
+    siteCheckFailoverPreviousSites = Array.isArray(currentResult.siteChecks)
+      ? currentResult.siteChecks.map((site) => ({ ...site })) : [];
   }
   siteCheckFailoverInProgress = true;
+  let automaticConnectIssued = false;
   nextRouteNode.disabled = true;
-  // Focus the toggle before closing the sheet so the popup does not lose focus
-  // (Chrome closes the popup the moment focus leaves the window).
-  connectionToggle.focus();
-  closeSiteCheck();
+  if (!automatic) {
+    // Focus the toggle before closing the sheet so the popup does not lose focus
+    // (Chrome closes the popup the moment focus leaves the window).
+    connectionToggle.focus();
+    closeSiteCheck();
+  }
   setStatus(t("Connecting…"), "starting");
   try {
     if (preferences.mode === "manual") {
@@ -852,6 +862,7 @@ async function advanceToNextRoute({ automatic = false } = {}) {
           siteCheckFailoverAwaitingCheck = false;
           siteCheckFailoverPreviousConnectionId = undefined;
           siteCheckFailoverPreviousCheckAt = 0;
+          siteCheckFailoverPreviousSites = [];
           return;
         }
         const nextEnabledPosition = enabledEntries.indexOf(nextLine);
@@ -882,6 +893,7 @@ async function advanceToNextRoute({ automatic = false } = {}) {
         if (!automatic) rememberShownBridgePosition(enabledEntries.indexOf(nextLine), enabledEntries);
         siteCheckFailoverExpectedPosition = automatic ? automaticNextPosition : null;
         if (!automatic) rememberManualBridgeAttempt(nextLine);
+        if (automatic) automaticConnectIssued = true;
         renderResult(await send("connect", request));
       } else if (!automatic && entries.length === 1) {
         if (!(await stopTorBeforeRouteChange())) return;
@@ -897,8 +909,10 @@ async function advanceToNextRoute({ automatic = false } = {}) {
         siteCheckFailoverAwaitingCheck = false;
         siteCheckFailoverPreviousConnectionId = undefined;
         siteCheckFailoverPreviousCheckAt = 0;
+        siteCheckFailoverPreviousSites = [];
         return;
       }
+      automaticConnectIssued = true;
       renderResult(await send("connect", {
         mode: "snowflake",
         bridges: "",
@@ -908,6 +922,15 @@ async function advanceToNextRoute({ automatic = false } = {}) {
   } finally {
     nextRouteNode.disabled = false;
     siteCheckFailoverInProgress = false;
+    if (automatic) {
+      if (!automaticConnectIssued || failoverCancellationToken !== automaticFailoverCancellationToken) {
+        siteCheckFailoverAwaitingCheck = false;
+        siteCheckFailoverPreviousConnectionId = undefined;
+        siteCheckFailoverPreviousCheckAt = 0;
+        siteCheckFailoverPreviousSites = [];
+      }
+      renderSiteCheck(currentResult, { dispatchAutoFailover: false });
+    }
   }
 }
 
@@ -1041,7 +1064,7 @@ function rollText(node, newText) {
   node.replaceChildren(...spans);
 }
 
-function updateLiveStats(result = {}) {
+function updateLiveStats(result = {}, siteCheckResult = result) {
   const now = Date.now();
   const down = Number(result.downloadBytes), up = Number(result.uploadBytes);
   const rate = (value, oldValue) => Number.isFinite(value) && Number.isFinite(oldValue) && lastStatsSample && now > lastStatsSample.time
@@ -1079,7 +1102,7 @@ function updateLiveStats(result = {}) {
   if (hasExitIp) {
     summaryName.textContent = result.exitRelayIp;
     summaryAddr.textContent = t("The address websites see");
-    summaryAddr.classList.remove("is-label");
+    summaryAddr.classList.add("is-label");
   } else {
     summaryName.textContent = snowflake ? t("Snowflake") : (result.currentBridgeIndex ? t("Bridge {n}", { n: result.currentBridgeIndex }) : t("Bridge"));
     summaryAddr.textContent = snowflake ? t("Volunteer proxy") : (result.bridgeAddress || "");
@@ -1135,19 +1158,17 @@ function updateLiveStats(result = {}) {
     };
   }
   if (Number.isFinite(down) || Number.isFinite(up)) lastStatsSample = { down, up, time: now };
-  renderSiteCheck(result);
+  renderSiteCheck(siteCheckResult);
 }
 
 const SITE_CHECK_NAMES = ["torproject.org", "tor-connect.github.io"];
-function renderSiteCheck(result = {}) {
+function renderSiteCheck(result = {}, { dispatchAutoFailover = true } = {}) {
   const sites = Array.isArray(result.siteChecks) ? result.siteChecks : [];
   const total = SITE_CHECK_NAMES.length;
   const replacementConnected = result.state === "connected"
     && !["trying", "failed", "closed"].includes(result.bridgeActivity);
-  const hasNewConnection = replacementConnected && result.connectedAt
-    && result.connectedAt !== siteCheckFailoverPreviousConnectionId;
   const replacementCheckStarted = replacementConnected
-    && (hasNewConnection || result.connectivityCheck === "pending" || sites.some((site) => site.state === "pending"));
+    && (result.connectivityCheck === "pending" || sites.some((site) => site.state === "pending"));
   const replacementCheckSettled = replacementConnected
     && ["passed", "failed"].includes(result.connectivityCheck)
     && Number(result.connectivityCheckNextAt) > siteCheckFailoverPreviousCheckAt;
@@ -1158,15 +1179,19 @@ function renderSiteCheck(result = {}) {
     siteCheckFailoverAwaitingCheck = false;
     siteCheckFailoverPreviousConnectionId = undefined;
     siteCheckFailoverPreviousCheckAt = 0;
+    siteCheckFailoverPreviousSites = [];
   }
   const failoverAwaitingCheck = siteCheckFailoverAwaitingCheck;
+  const automaticFailoverActive = siteCheckFailoverInProgress || failoverAwaitingCheck;
   const connected = result.state === "connected"
     && !["trying", "failed", "closed"].includes(result.bridgeActivity)
     && ["pending", "passed", "failed"].includes(result.connectivityCheck);
-  const failures = sites.filter((site) => site.state === "failed").length;
+  const displayedSites = failoverAwaitingCheck && siteCheckFailoverPreviousSites.length
+    ? siteCheckFailoverPreviousSites : sites;
+  const failures = displayedSites.filter((site) => site.state === "failed").length;
   const pending = !failoverAwaitingCheck
     && (result.connectivityCheck === "pending" || sites.some((site) => site.state === "pending"));
-  renderSiteCheckCountdown(result, connected && !pending);
+  renderSiteCheckCountdown(result, connected && !pending && !automaticFailoverActive);
   const siteCheckFailed = failoverAwaitingCheck || failures > 0 || result.connectivityCheck === "failed";
   const allSitesFailed = failoverAwaitingCheck || failures >= total;
   if (connected && !pending && !siteCheckFailed) {
@@ -1229,10 +1254,14 @@ function renderSiteCheck(result = {}) {
   siteCheckSheetNode.classList.toggle("is-all-failed", allSitesFailed && !pending);
   siteCheckSheetNode.classList.toggle("is-passed", !pending && !siteCheckFailed && result.connectivityCheck === "passed");
   nextRouteNode.textContent = t(preferences.mode === "manual" ? "Next bridge" : "New proxy");
-  nextRouteNode.hidden = pending || !siteCheckFailed;
-  document.querySelector("#retestSites").disabled = pending;
+  nextRouteNode.hidden = automaticFailoverActive || pending || !siteCheckFailed;
+  siteCheckRetestWrapNode.hidden = automaticFailoverActive;
+  siteCheckFailoverProgressNode.hidden = !automaticFailoverActive;
+  siteCheckFailoverProgressTextNode.textContent = t(preferences.mode === "snowflake"
+    ? "Trying another volunteer proxy" : "Trying another bridge");
+  document.querySelector("#retestSites").disabled = pending || automaticFailoverActive;
   siteCheckRowsNode.replaceChildren(...SITE_CHECK_NAMES.map((name) => {
-    const resultForSite = sites.find((site) => site.site === name) || { state: "pending" };
+    const resultForSite = displayedSites.find((site) => site.site === name) || { state: "pending" };
     const row = document.createElement("div");
     row.className = `site-check-row is-${resultForSite.state}`;
     const icon = document.createElement("span");
@@ -1254,7 +1283,8 @@ function renderSiteCheck(result = {}) {
   }));
   const canAutomaticallyRetry = preferences.mode === "snowflake"
     || (preferences.mode === "manual" && bridgeEntries().length > 1);
-  if (connected && !pending && allSitesFailed && preferences.autoBridgeFailover !== false && canAutomaticallyRetry) {
+  if (dispatchAutoFailover && connected && !pending && allSitesFailed
+    && preferences.autoBridgeFailover !== false && canAutomaticallyRetry) {
     const failedResult = result;
     queueMicrotask(() => {
       if (currentResult !== failedResult) return;
@@ -1266,7 +1296,8 @@ function renderSiteCheck(result = {}) {
       }
     });
   }
-  if (result.state !== "connected" && !siteCheckSheetNode.hidden) closeSiteCheck();
+  if (result.state !== "connected" && !siteCheckSheetNode.hidden
+    && !siteCheckFailoverInProgress && !siteCheckFailoverAwaitingCheck) closeSiteCheck();
 }
 
 function renderSiteCheckCountdown(result = currentResult, isSettled = false) {
@@ -2096,7 +2127,7 @@ function renderResult(result) {
   renderErrorDetails(currentResult);
   syncBridgeAttemptTimer(currentResult.state);
   syncConnectedDuration(visualResult);
-  updateLiveStats(visualResult);
+  updateLiveStats(visualResult, currentResult);
   if (result?.helperOutdated) {
     popupMainNode.dataset.view = "helper-outdated";
     outdatedPanelNode.hidden = false;

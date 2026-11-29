@@ -89,9 +89,11 @@ jobs:
       - name: Download and verify Tor bundle
         run: scripts/download-verified-tor-bundle.sh linux-x86_64 dist/tor-expert-bundle-linux-x86_64.tar.gz
       - name: Build Debian installer
-        run: installer/linux/build-deb.sh "${{ env.TOR_EXTENSION_ID }}" dist/tor-expert-bundle-linux-x86_64.tar.gz dist
+        run: installer/linux/build-deb.sh "${{ env.TOR_EXTENSION_ID }}" dist/tor-expert-bundle-linux-x86_64.tar.gz dist amd64
       - name: Download and verify Windows Tor bundle
         run: scripts/download-verified-tor-bundle.sh windows-x86_64 dist/tor-expert-bundle-windows-x86_64.tar.gz
+      - name: Download and verify 32-bit Windows Tor bundle
+        run: scripts/download-verified-tor-bundle.sh windows-i686 dist/tor-expert-bundle-windows-i686.tar.gz
       - uses: actions/upload-artifact@v7
         with:
           name: Tor-Connect-Setup-Linux-x64
@@ -101,6 +103,32 @@ jobs:
         with:
           name: tor-expert-bundle-windows-x64
           path: dist/tor-expert-bundle-windows-x86_64.tar.gz
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tor-expert-bundle-windows-x86
+          path: dist/tor-expert-bundle-windows-i686.tar.gz
+          if-no-files-found: error
+
+  linux-arm64:
+    needs: semantic-release
+    if: needs.semantic-release.outputs.released == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Install package and signature tools
+        run: sudo apt-get update && sudo apt-get install --yes dpkg-dev gnupg
+      - name: Download and verify Tor bundle
+        run: scripts/download-verified-tor-bundle.sh linux-aarch64 dist/tor-expert-bundle-linux-aarch64.tar.gz
+      - name: Build Debian installer
+        run: installer/linux/build-deb.sh "${{ env.TOR_EXTENSION_ID }}" dist/tor-expert-bundle-linux-aarch64.tar.gz dist arm64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Tor-Connect-Setup-Linux-arm64
+          path: dist/Tor-Connect-Setup-Linux-arm64.deb
           if-no-files-found: error
 
   macos:
@@ -129,6 +157,18 @@ jobs:
   windows:
     needs: [semantic-release, linux]
     if: needs.semantic-release.outputs.released == 'true' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x64
+            python-architecture: x64
+            bundle: windows-x86_64
+            artifact: tor-expert-bundle-windows-x64
+          - architecture: x86
+            python-architecture: x86
+            bundle: windows-i686
+            artifact: tor-expert-bundle-windows-x86
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -137,35 +177,36 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+          architecture: ${{ matrix.python-architecture }}
       - uses: actions/download-artifact@v8
         with:
-          name: tor-expert-bundle-windows-x64
+          name: ${{ matrix.artifact }}
           path: dist
           merge-multiple: true
       - name: Build Windows setup installer
         shell: pwsh
         run: |
-          $archiveName = 'tor-expert-bundle-windows-x86_64.tar.gz'
+          $archiveName = 'tor-expert-bundle-${{ matrix.bundle }}.tar.gz'
           $archive = Get-ChildItem -LiteralPath dist -Filter $archiveName -File -Recurse | Select-Object -First 1
           if (-not $archive) {
             Get-ChildItem -LiteralPath dist -Recurse | Select-Object -ExpandProperty FullName
             throw "The verified Windows Tor bundle artifact '$archiveName' was not downloaded."
           }
-          .\installer\windows\build-installer.ps1 -ExtensionId "${{ env.TOR_EXTENSION_ID }}" -BundleArchive $archive.FullName
-          Copy-Item dist/windows-payload/tor-chrome-helper.exe dist/Tor-Connect-Helper-Windows-x64.exe
+          .\installer\windows\build-installer.ps1 -ExtensionId "${{ env.TOR_EXTENSION_ID }}" -BundleArchive $archive.FullName -Architecture "${{ matrix.architecture }}"
+          Copy-Item dist/windows-payload/tor-chrome-helper.exe "dist/Tor-Connect-Helper-Windows-${{ matrix.architecture }}.exe"
       - uses: actions/upload-artifact@v7
         with:
-          name: Tor-Connect-Setup-Windows-x64
-          path: dist/Tor-Connect-Setup-Windows-x64.exe
+          name: Tor-Connect-Setup-Windows-${{ matrix.architecture }}
+          path: dist/Tor-Connect-Setup-Windows-${{ matrix.architecture }}.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
-          name: Tor-Connect-Helper-Windows-x64
-          path: dist/Tor-Connect-Helper-Windows-x64.exe
+          name: Tor-Connect-Helper-Windows-${{ matrix.architecture }}
+          path: dist/Tor-Connect-Helper-Windows-${{ matrix.architecture }}.exe
           if-no-files-found: error
 
   release:
-    needs: [semantic-release, macos, windows, linux]
+    needs: [semantic-release, macos, windows, linux, linux-arm64]
     if: needs.semantic-release.outputs.released == 'true'
     runs-on: ubuntu-latest
     permissions:
