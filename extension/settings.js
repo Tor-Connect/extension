@@ -575,7 +575,7 @@ function renderBridgeList() {
     item.className = "settings-bridge-item";
     item.dataset.bridgeIndex = String(index);
     item.dataset.bridgeLine = line;
-    item.dataset.transport = parts.transport.toLowerCase();
+    item.dataset.ipv6 = String(/^\[[\da-f:]+\]:\d+$/i.test(parts.address));
     item.dataset.enabled = String(enabled);
     if (connected) item.dataset.connected = "true";
 
