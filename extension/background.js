@@ -2,7 +2,7 @@ const HOST_NAME = "org.torconnect.torchrome";
 const PROXY_PORT = 9050;
 // The minimum helper version required for the extension's native behavior.
 // Keep this aligned with the helper version so older helpers surface an update.
-const MIN_HELPER_VERSION = "1.20.0";
+const MIN_HELPER_VERSION = "1.20.2";
 
 function isHelperOutdated(result) {
   const v = result?.helperVersion;

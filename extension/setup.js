@@ -1,5 +1,5 @@
 const releaseDownloadBase = `https://github.com/Tor-Connect/extension/releases/download/v${chrome.runtime.getManifest().version}`;
-const SETUP_MIN_HELPER_VERSION = "1.20.0";
+const SETUP_MIN_HELPER_VERSION = "1.20.2";
 function setupVersionOk(v) {
   if (!v) return false; // pre-versioning helper → needs updating
   const parse = (s) => s.split(".").map(Number);
