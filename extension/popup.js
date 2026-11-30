@@ -1045,7 +1045,9 @@ function formatBytes(value) {
 async function refreshLiveStats() {
   if (liveStatsNode.hidden) return;
   const result = await send("status");
-  updateLiveStats(result || {});
+  const status = result || {};
+  const displayState = connectionRevealPending && status.state === "connected" ? "starting" : status.state;
+  updateLiveStats(status, status, displayState);
 }
 
 // Gas-station digit roll: only the characters that changed slide in from above.
