@@ -303,7 +303,7 @@ module.exports = {
       "If Tor drops you lose internet until you press Connect. That is the point, but it can look like a broken connection.": "Jika Tor terputus Anda kehilangan internet hingga menekan Connect. Itulah tujuannya, tetapi bisa terlihat seperti koneksi yang rusak.",
       "Import bridges": "Impor jembatan",
       "Import from a file or your clipboard.": "Impor dari file atau clipboard Anda.",
-      "Imported lines are added to the end. Ping shows TCP response time.": "Baris yang diimpor ditambahkan di akhir. Ping menunjukkan waktu respons TCP.",
+      "Imports go last. Ping shows time to reach each bridge.": "Imporan berada di akhir daftar. Ping menunjukkan waktu untuk menjangkau setiap bridge.",
       "in Terminal": "di Terminal",
       "In use": "Sedang digunakan",
       "Install the Tor helper once to connect through Chrome.": "Pasang pembantu Tor sekali untuk terhubung melalui Chrome.",

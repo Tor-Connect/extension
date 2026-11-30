@@ -303,7 +303,7 @@ module.exports = {
       "If Tor drops you lose internet until you press Connect. That is the point, but it can look like a broken connection.": "Tor বন্ধ হলে Connect না চাপা পর্যন্ত ইন্টারনেট থাকবে না। এটাই উদ্দেশ্য, তবে এটি ভাঙা সংযোগের মতো দেখাতে পারে।",
       "Import bridges": "ব্রিজ আমদানি করুন",
       "Import from a file or your clipboard.": "ফাইল বা ক্লিপবোর্ড থেকে আমদানি করুন।",
-      "Imported lines are added to the end. Ping shows TCP response time.": "আমদানি করা লাইন শেষে যোগ হয়। পিং TCP সাড়া সময় দেখায়।",
+      "Imports go last. Ping shows time to reach each bridge.": "আমদানি করা লাইন শেষে থাকে। Ping প্রতিটি ব্রিজে পৌঁছানোর সময় দেখায়।",
       "in Terminal": "টার্মিনালে",
       "In use": "ব্যবহারে",
       "Install the Tor helper once to connect through Chrome.": "Chrome-এর মাধ্যমে সংযুক্ত হতে একবার Tor সহায়ক ইনস্টল করুন।",

@@ -303,7 +303,7 @@ module.exports = {
       "If Tor drops you lose internet until you press Connect. That is the point, but it can look like a broken connection.": "Tor ကျသွားလျှင် Connect နှိပ်သည်အထိ အင်တာနက် ပြတ်သွားမည်။ ၎င်းသည် ရည်ရွယ်ချက် ဖြစ်သည်၊ သို့သော် ချိတ်ဆက်မှု ကျိုးသွားသကဲ့သို့ ပေါ်နိုင်သည်။",
       "Import bridges": "တံတားများ တင်သွင်းရန်",
       "Import from a file or your clipboard.": "ဖိုင် သို့ clipboard မှ တင်သွင်းရန်။",
-      "Imported lines are added to the end. Ping shows TCP response time.": "တင်သွင်းသော လိုင်းများ အဆုံးတွင် ထည့်သည်။ Ping က TCP တုံ့ပြန်မှု အချိန် ပြသသည်။",
+      "Imports go last. Ping shows time to reach each bridge.": "တင်သွင်းသော လိုင်းများသည် စာရင်း၏အဆုံးတွင် ရှိသည်။ Ping သည် bridge တစ်ခုစီသို့ ရောက်ရန် ကြာချိန်ကို ပြသည်။",
       "in Terminal": "Terminal တွင်",
       "In use": "အသုံးပြုနေသည်",
       "Install the Tor helper once to connect through Chrome.": "Chrome မှတစ်ဆင့် ချိတ်ဆက်ရန် Tor helper တစ်ကြိမ်တည်း တပ်ဆင်ပါ။",

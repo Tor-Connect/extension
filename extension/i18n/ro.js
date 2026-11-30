@@ -303,7 +303,7 @@ module.exports = {
       "If Tor drops you lose internet until you press Connect. That is the point, but it can look like a broken connection.": "Dacă Tor cade, pierzi internetul până apeși Connect. Acesta este scopul, dar poate părea o conexiune defectă.",
       "Import bridges": "Importă bridge-uri",
       "Import from a file or your clipboard.": "Importă dintr-un fișier sau clipboard.",
-      "Imported lines are added to the end. Ping shows TCP response time.": "Liniile importate sunt adăugate la sfârșit. Ping arată timpul de răspuns TCP.",
+      "Imports go last. Ping shows time to reach each bridge.": "Importurile sunt la finalul listei. Ping arată timpul până la fiecare bridge.",
       "in Terminal": "în Terminal",
       "In use": "În uz",
       "Install the Tor helper once to connect through Chrome.": "Instalează helper-ul Tor o singură dată pentru a te conecta prin Chrome.",

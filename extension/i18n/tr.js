@@ -303,7 +303,7 @@ module.exports = {
       "If Tor drops you lose internet until you press Connect. That is the point, but it can look like a broken connection.": "Tor düşerse Bağlan'a basana kadar interneti kaybedersiniz. Amaç budur, ancak bozuk bir bağlantı gibi görünebilir.",
       "Import bridges": "Köprüleri içe aktar",
       "Import from a file or your clipboard.": "Bir dosyadan veya panonuzdan içe aktarın.",
-      "Imported lines are added to the end. Ping shows TCP response time.": "İçe aktarılan satırlar sona eklenir. Ping, TCP yanıt süresini gösterir.",
+      "Imports go last. Ping shows time to reach each bridge.": "İçe aktarılanlar listenin sonuna gider. Ping, her köprüye ulaşma süresini gösterir.",
       "in Terminal": "Terminal'de",
       "In use": "Kullanımda",
       "Install the Tor helper once to connect through Chrome.": "Chrome üzerinden bağlanmak için Tor yardımcısını bir kez yükleyin.",

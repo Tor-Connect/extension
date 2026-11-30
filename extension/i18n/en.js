@@ -296,7 +296,7 @@ module.exports = {
       "If Tor drops you lose internet until you press Connect. That is the point, but it can look like a broken connection.": "",
       "Import bridges": "",
       "Import from a file or your clipboard.": "",
-      "Imported lines are added to the end. Ping shows TCP response time.": "",
+      "Imports go last. Ping shows time to reach each bridge.": "",
       "in Terminal": "",
       "In use": "",
       "Install the Tor helper once to connect through Chrome.": "",

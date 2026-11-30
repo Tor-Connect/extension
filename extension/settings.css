@@ -153,6 +153,7 @@ html[data-theme="light"] .picker-code-badge { background: var(--pearl-accent-sof
 .method-card[aria-checked="true"] .method-card-copy span { color: var(--pearl-secondary); }
 .bridge-section-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .bridge-list-actions, .add-bridges-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bridge-list-actions { justify-content: flex-end; margin-inline-start: auto; }
 .quiet-button, .request-button, .bridge-row-action { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 1px solid var(--pearl-border); border-radius: 12px; color: var(--pearl-text); background: transparent; font-weight: 500; white-space: nowrap; }
 .quiet-button:hover, .request-button:hover, .bridge-row-action:hover { border-color: var(--pearl-accent-border); background: var(--pearl-accent-soft); }
 .quiet-button svg, .request-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
@@ -562,7 +563,8 @@ html[data-theme="light"] .connection-details-body pre { color: var(--pearl-secon
   .settings-content { gap: 36px; }
   .bridge-section-heading { align-items: flex-start; }
   .bridge-list-actions { width: 100%; }
-  .bridge-list-actions .quiet-button { flex: 1 1 auto; padding: 0 10px; font-size: 12px; }
+  .bridge-list-actions { justify-content: flex-end; }
+  .bridge-list-actions .quiet-button { flex: 0 0 auto; padding: 0 10px; font-size: 12px; }
   .add-bridges-actions > * { flex: 1 1 auto; }
   .request-label { width: 100%; }
   .settings-bridge-item { gap: 10px; padding: 12px; }

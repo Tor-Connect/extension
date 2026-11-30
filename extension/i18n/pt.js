@@ -303,7 +303,7 @@ module.exports = {
       "If Tor drops you lose internet until you press Connect. That is the point, but it can look like a broken connection.": "Se o Tor cair, você perde a internet até pressionar Conectar. Esse é o objetivo, mas pode parecer uma conexão quebrada.",
       "Import bridges": "Importar bridges",
       "Import from a file or your clipboard.": "Importar de um arquivo ou da área de transferência.",
-      "Imported lines are added to the end. Ping shows TCP response time.": "As linhas importadas são adicionadas ao final. O ping mostra o tempo de resposta TCP.",
+      "Imports go last. Ping shows time to reach each bridge.": "As importações ficam no fim da lista. O Ping mostra o tempo para alcançar cada bridge.",
       "in Terminal": "no Terminal",
       "In use": "Em uso",
       "Install the Tor helper once to connect through Chrome.": "Instale o auxiliar do Tor uma vez para conectar pelo Chrome.",
