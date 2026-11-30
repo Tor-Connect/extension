@@ -671,6 +671,7 @@ function renderBridgeList() {
     bars.setAttribute("aria-hidden", "true");
     bars.append(document.createElement("i"), document.createElement("i"), document.createElement("i"));
     const pingText = document.createElement("span");
+    if (ping.level === 0) pingText.className = "bridge-ping-label";
     pingText.textContent = ping.label;
     pingNode.append(bars, pingText);
 

@@ -609,6 +609,8 @@ html[lang="fa"], html[lang="ar"], html[lang="ur"] { font-family: "Vazirmatn", "S
 html[lang="fa"] body.settings-page,
 html[lang="ar"] body.settings-page,
 html[lang="ur"] body.settings-page { font-family: "Vazirmatn", "Space Grotesk", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+html[dir="rtl"] .sidebar-version,
+html[dir="rtl"] .bridge-ping-label { font-family: "Vazirmatn", sans-serif; }
 html[dir="rtl"] .settings-layout { flex-direction: row; }
 html[dir="rtl"] .settings-nav a.active { box-shadow: inset -3px 0 var(--pearl-accent); }
 html[dir="rtl"] .back-chevron { transform: scaleX(-1); }
