@@ -17,6 +17,7 @@ import tempfile
 import time
 import weakref
 from pathlib import Path
+from urllib.parse import urlsplit
 
 HOST_NAME = "org.torconnect.torchrome"
 FIREFOX_ADDON_ID = "{92FAAAD1-58C8-461B-8447-0A43AE6CF002}"
@@ -48,6 +49,26 @@ def bridge_endpoint(line: str) -> str | None:
     if first.lower() not in KNOWN_TRANSPORTS:
         return first
     return fields[offset + 1] if len(fields) > offset + 1 else None
+
+
+def bridge_ping_endpoint(line: str) -> str | None:
+    fields = line.split()
+    offset = 1 if fields and fields[0] == "Bridge" else 0
+    endpoint = bridge_endpoint(line)
+    if len(fields) <= offset or fields[offset].lower() != "webtunnel":
+        return endpoint
+    url_field = next((field[4:] for field in fields[offset + 2:] if field.lower().startswith("url=")), None)
+    if not url_field:
+        return endpoint
+    try:
+        parsed = urlsplit(url_field)
+        if parsed.scheme.lower() != "https" or not parsed.hostname:
+            return endpoint
+        port = parsed.port or 443
+    except ValueError:
+        return endpoint
+    host = parsed.hostname
+    return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
 
 
 def endpoint_host_port(endpoint: str) -> tuple[str, int] | None:
@@ -528,8 +549,9 @@ class Helper:
         results = []
         for original_line, line in zip(original_lines, lines):
             endpoint = bridge_endpoint(line)
+            ping_endpoint = bridge_ping_endpoint(line)
             result = {"line": original_line, "latencyMs": None}
-            parsed = endpoint_host_port(endpoint) if endpoint else None
+            parsed = endpoint_host_port(ping_endpoint) if ping_endpoint else None
             if parsed:
                 started = time.monotonic()
                 try:

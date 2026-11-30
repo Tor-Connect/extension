@@ -624,8 +624,9 @@ final class Helper {
             // Named-transport bridges: "transport IP:port ..." — second token is the address.
             let endpoint = knownTransports.contains(String(parts[0]).lowercased())
                 ? String(parts[1]) : String(parts[0])
+            let pingEndpoint = bridgePingEndpoint(line: normalized, fallback: endpoint)
             var result: [String: Any] = ["line": originalLine]
-            if let latency = tcpLatency(endpoint: endpoint) { result["latencyMs"] = latency }
+            if let latency = tcpLatency(endpoint: pingEndpoint) { result["latencyMs"] = latency }
             else { result["latencyMs"] = NSNull() }
             if let country = countryCode(for: endpoint) { result["countryCode"] = country }
             return result
@@ -655,8 +656,19 @@ final class Helper {
         return ["ok": true, "results": results]
     }
 
-    // Measures TCP connect time to the bridge endpoint. This is a reachability
-    // estimate, not a Tor handshake or a guarantee that the bridge will work.
+    private func bridgePingEndpoint(line: String, fallback: String) -> String {
+        let parts = line.split(whereSeparator: \.isWhitespace)
+        guard let transport = parts.first?.lowercased(), transport == "webtunnel",
+              let urlField = parts.dropFirst(2).first(where: { $0.lowercased().hasPrefix("url=") }),
+              let components = URLComponents(string: String(urlField.dropFirst(4))),
+              components.scheme?.lowercased() == "https",
+              let host = components.host, !host.isEmpty else { return fallback }
+        let port = components.port ?? 443
+        return host.contains(":") ? "[\(host)]:\(port)" : "\(host):\(port)"
+    }
+
+    // Measures TCP reachability of the WebTunnel URL host or other bridge
+    // endpoint. This is not a Tor handshake or a guarantee that the bridge works.
     private func tcpLatency(endpoint: String) -> Double? {
         let host: String
         let port: String
