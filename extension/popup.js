@@ -1230,7 +1230,9 @@ function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayStat
       }, 3200);
     }
   }
-  siteCheckSummaryNode.hidden = displayState !== "connected" || (!connected && !failoverAwaitingCheck);
+  siteCheckSummaryNode.hidden = (displayState !== "connected"
+    && !(failoverAwaitingCheck && result.state !== "connected"))
+    || (!connected && !failoverAwaitingCheck);
   siteCheckBadgeNode.setAttribute("aria-label", t("Review site check: {summary}", { summary: checkSummary }));
   siteCheckSummaryNode.setAttribute("aria-label", t("Review site check: {summary}", { summary: checkSummary }));
   siteCheckBadgeNode.innerHTML = pending
