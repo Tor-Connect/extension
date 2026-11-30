@@ -29,6 +29,14 @@ INITIAL_BRIDGE_NO_PROGRESS_TIMEOUT = 90
 BRIDGE_RECOVERY_NO_PROGRESS_TIMEOUT = 60
 MAX_UNATTRIBUTED_RECOVERY_ATTEMPTS = 2
 MANUAL_BRIDGE_TIMEOUT_MESSAGE = "Could not connect through this bridge within 5 minutes."
+PING_CONNECT_TIMEOUT_SECONDS = 1.8
+PING_WORKER_TIMEOUT_SECONDS = 40
+PING_WORKER_ERROR = "Could not ping bridges."
+ping_worker_lock = threading.Lock()
+ping_process_lock = threading.Lock()
+active_ping_process: subprocess.Popen[str] | None = None
+native_host_stopping = False
+native_output_lock = threading.Lock()
 if os.name == "nt":
     BASE = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "TorChrome"
 else:
@@ -555,7 +563,9 @@ class Helper:
             if parsed:
                 started = time.monotonic()
                 try:
-                    with socket.create_connection(parsed, timeout=1.8):
+                    # Start before create_connection so the displayed reachability
+                    # time includes DNS resolution for WebTunnel URL hosts.
+                    with socket.create_connection(parsed, timeout=PING_CONNECT_TIMEOUT_SECONDS):
                         result["latencyMs"] = round((time.monotonic() - started) * 1000, 1)
                 except OSError: pass
                 code = self.country_code(endpoint)
@@ -1377,13 +1387,102 @@ def read_exact(stream, count: int) -> bytes | None:
 
 def write_message(obj: dict) -> None:
     encoded = json.dumps(obj, separators=(",", ":")).encode("utf-8")
-    sys.stdout.buffer.write(struct.pack("<I", len(encoded)) + encoded)
-    sys.stdout.buffer.flush()
+    with native_output_lock:
+        sys.stdout.buffer.write(struct.pack("<I", len(encoded)) + encoded)
+        sys.stdout.buffer.flush()
+
+
+def run_internal_ping_worker() -> int:
+    try:
+        data = sys.stdin.buffer.read(MAX_MESSAGE + 1)
+        if len(data) > MAX_MESSAGE:
+            return 2
+        request = json.loads(data.decode("utf-8"))
+        if not isinstance(request, dict) or request.get("command") != "ping":
+            return 2
+        response = Helper().handle(request)
+        sys.stdout.write(json.dumps(response, separators=(",", ":")))
+        sys.stdout.flush()
+        return 0
+    except (UnicodeError, json.JSONDecodeError, OSError, ValueError):
+        return 2
+
+
+def dispatch_ping_request(request: dict) -> None:
+    if not ping_worker_lock.acquire(blocking=False):
+        write_message({"id": request.get("id"), "ok": False, "error": PING_WORKER_ERROR})
+        return
+
+    def run_worker() -> None:
+        global active_ping_process
+        result = {"id": request.get("id"), "ok": False, "error": PING_WORKER_ERROR}
+        process: subprocess.Popen[str] | None = None
+        try:
+            command = [sys.executable]
+            if not getattr(sys, "frozen", False):
+                command.append(str(Path(__file__).resolve()))
+            command.append("--internal-ping-worker")
+            process = subprocess.Popen(
+                command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, text=True
+            )
+            with ping_process_lock:
+                stopping = native_host_stopping
+                if not stopping:
+                    active_ping_process = process
+            if stopping:
+                process.kill()
+                process.communicate()
+                return
+            try:
+                output, _ = process.communicate(
+                    json.dumps(request), timeout=PING_WORKER_TIMEOUT_SECONDS
+                )
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.communicate()
+                output = ""
+            if process.returncode == 0:
+                candidate = json.loads(output)
+                if isinstance(candidate, dict):
+                    result = candidate
+        except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
+            pass
+        finally:
+            with ping_process_lock:
+                if process is not None and active_ping_process is process:
+                    active_ping_process = None
+            ping_worker_lock.release()
+        result["id"] = request.get("id")
+        try:
+            write_message(result)
+        except OSError:
+            pass
+
+    try:
+        threading.Thread(target=run_worker, name="tor-connect-ping", daemon=True).start()
+    except RuntimeError:
+        ping_worker_lock.release()
+        write_message({"id": request.get("id"), "ok": False, "error": PING_WORKER_ERROR})
+
+
+def stop_active_ping_worker() -> None:
+    global native_host_stopping
+    with ping_process_lock:
+        native_host_stopping = True
+        process = active_ping_process
+    if process and process.poll() is None:
+        try:
+            process.kill()
+        except OSError:
+            pass
 
 
 def main() -> int:
-    extension_id_path = BASE / "extension-id"
     arguments = sys.argv[1:]
+    if "--internal-ping-worker" in arguments:
+        return run_internal_ping_worker()
+    extension_id_path = BASE / "extension-id"
     if FIREFOX_ADDON_ID not in arguments:
         try: expected = extension_id_path.read_text(encoding="utf-8").strip()
         except OSError: return 2
@@ -1400,7 +1499,11 @@ def main() -> int:
         try: request = json.loads(data.decode("utf-8"))
         except (UnicodeError, json.JSONDecodeError): break
         if not isinstance(request, dict): break
-        write_message(helper.handle(request))
+        if request.get("command") == "ping":
+            dispatch_ping_request(request)
+        else:
+            write_message(helper.handle(request))
+    stop_active_ping_worker()
     helper.stop()
     return 0
 
