@@ -30,14 +30,15 @@ jobs:
   # Does NOT publish the GitHub release — that happens in the release job after all builds succeed.
   semantic-release:
     needs: check-i18n
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     outputs:
-      released: ${{ steps.sr.outputs.new_release_published }}
-      version: ${{ steps.sr.outputs.new_release_version }}
+      released: ${{ steps.resolve-build-target.outputs.released }}
+      version: ${{ steps.resolve-build-target.outputs.version || steps.sr.outputs.new_release_version }}
       notes: ${{ steps.sr.outputs.new_release_notes }}
+      checkout_ref: ${{ steps.resolve-build-target.outputs.checkout_ref }}
+      target_commitish: ${{ steps.resolve-build-target.outputs.target_commitish }}
     steps:
       - name: Check out full history
         uses: actions/checkout@v7
@@ -49,6 +50,7 @@ jobs:
           node-version: 24
       - name: Publish release from commit titles
         id: sr
+        if: github.event_name == 'push'
         uses: cycjimmy/semantic-release-action@v7
         with:
           semantic_version: 25
@@ -59,20 +61,87 @@ jobs:
             @semantic-release/git
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Resolve release build target
+        id: resolve-build-target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SHA: ${{ github.sha }}
+          SEMANTIC_RELEASED: ${{ steps.sr.outputs.new_release_published }}
+          SEMANTIC_VERSION: ${{ steps.sr.outputs.new_release_version }}
+        run: |
+          if [[ "$SEMANTIC_RELEASED" == "true" ]]; then
+            printf 'released=true\nversion=%s\ncheckout_ref=v%s\ntarget_commitish=v%s\n' \
+              "$SEMANTIC_VERSION" "$SEMANTIC_VERSION" "$SEMANTIC_VERSION" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT_NAME" != "push" ]]; then
+            printf 'released=false\ncheckout_ref=main\ntarget_commitish=main\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # A rerun may happen after semantic-release pushed its version commit, but
+          # before the tag or platform builds finished. Reuse only a release commit
+          # whose direct parent is this run's original commit.
+          git fetch origin main --tags --quiet
+          release_commit=""
+          while IFS= read -r candidate; do
+            [[ "$candidate" == "$EVENT_SHA" ]] && break
+            if [[ "$(git rev-parse "$candidate^" 2>/dev/null || true)" == "$EVENT_SHA" ]]; then
+              subject="$(git show -s --format=%s "$candidate")"
+              if [[ "$subject" == "chore(release): "* ]]; then
+                release_commit="$candidate"
+              fi
+              break
+            fi
+          done < <(git rev-list --first-parent origin/main)
+
+          if [[ -z "$release_commit" ]]; then
+            printf 'released=false\ncheckout_ref=main\ntarget_commitish=main\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          subject="$(git show -s --format=%s "$release_commit")"
+          release_version="${subject#chore(release): }"
+          if [[ ! "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            printf 'released=false\ncheckout_ref=main\ntarget_commitish=main\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # The original attempt may have stopped after pushing the version commit
+          # but before uploading extension packages or creating the GitHub release.
+          python3 scripts/build-extension-package.py "$release_version"
+          python3 scripts/build-firefox-package.py "$release_version"
+          cp "dist/firefox/Tor-Connect-Firefox-Extension-$release_version.zip" dist/release/
+
+          release_tag="v$release_version"
+          checkout_ref="$release_commit"
+          if git show-ref --verify --quiet "refs/tags/$release_tag"; then
+            tagged_commit="$(git rev-parse "$release_tag^{commit}")"
+            if [[ "$tagged_commit" != "$release_commit" ]]; then
+              echo "Release tag $release_tag points to $tagged_commit, not $release_commit." >&2
+              exit 1
+            fi
+            checkout_ref="$release_tag"
+          fi
+          printf 'released=true\nversion=%s\ncheckout_ref=%s\ntarget_commitish=%s\n' \
+            "$release_version" "$checkout_ref" "$release_commit" >> "$GITHUB_OUTPUT"
       - name: Upload Chrome extension package
-        if: steps.sr.outputs.new_release_published == 'true'
+        if: steps.resolve-build-target.outputs.released == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: Tor-Connect-Chrome-Extension
           path: dist/release/Tor-Connect-Chrome-Extension-*.zip
           if-no-files-found: error
+          overwrite: true
       - name: Upload Firefox extension package
-        if: steps.sr.outputs.new_release_published == 'true'
+        if: steps.resolve-build-target.outputs.released == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: Tor-Connect-Firefox-Extension
           path: dist/release/Tor-Connect-Firefox-Extension-*.zip
           if-no-files-found: error
+          overwrite: true
 
   linux:
     needs: semantic-release
@@ -82,8 +151,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # Fetch the chore(release) commit that semantic-release just pushed
-          ref: main
+          ref: ${{ needs.semantic-release.outputs.checkout_ref || 'main' }}
       - name: Install package and signature tools
         run: sudo apt-get update && sudo apt-get install --yes dpkg-dev gnupg
       - name: Download and verify Tor bundle
@@ -99,17 +167,20 @@ jobs:
           name: Tor-Connect-Setup-Linux-x64
           path: dist/Tor-Connect-Setup-Linux-x64.deb
           if-no-files-found: error
+          overwrite: true
       - uses: actions/upload-artifact@v7
         with:
           name: tor-expert-bundle-windows-x64
           path: dist/tor-expert-bundle-windows-x86_64.tar.gz
           if-no-files-found: error
+          overwrite: true
 
       - uses: actions/upload-artifact@v7
         with:
           name: tor-expert-bundle-windows-x86
           path: dist/tor-expert-bundle-windows-i686.tar.gz
           if-no-files-found: error
+          overwrite: true
 
   linux-arm64:
     needs: semantic-release
@@ -118,7 +189,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ needs.semantic-release.outputs.checkout_ref || 'main' }}
       - name: Install package and signature tools
         run: sudo apt-get update && sudo apt-get install --yes dpkg-dev gnupg
       - name: Download and verify Tor bundle
@@ -130,6 +201,7 @@ jobs:
           name: Tor-Connect-Setup-Linux-arm64
           path: dist/Tor-Connect-Setup-Linux-arm64.deb
           if-no-files-found: error
+          overwrite: true
 
   macos:
     needs: semantic-release
@@ -138,7 +210,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ needs.semantic-release.outputs.checkout_ref || 'main' }}
       - name: Install GnuPG
         run: brew install gnupg
       - name: Download and verify Tor bundles
@@ -153,6 +225,7 @@ jobs:
           name: Tor-Connect-Setup-macOS
           path: dist/Tor-Connect-Setup-macOS.zip
           if-no-files-found: error
+          overwrite: true
 
   windows:
     needs: [semantic-release, linux]
@@ -173,7 +246,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ needs.semantic-release.outputs.checkout_ref || 'main' }}
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -199,11 +272,13 @@ jobs:
           name: Tor-Connect-Setup-Windows-${{ matrix.architecture }}
           path: dist/Tor-Connect-Setup-Windows-${{ matrix.architecture }}.exe
           if-no-files-found: error
+          overwrite: true
       - uses: actions/upload-artifact@v7
         with:
           name: Tor-Connect-Helper-Windows-${{ matrix.architecture }}
           path: dist/Tor-Connect-Helper-Windows-${{ matrix.architecture }}.exe
           if-no-files-found: error
+          overwrite: true
 
   release:
     needs: [semantic-release, macos, windows, linux, linux-arm64]
@@ -223,7 +298,9 @@ jobs:
         with:
           tag_name: v${{ needs.semantic-release.outputs.version }}
           name: v${{ needs.semantic-release.outputs.version }}
+          target_commitish: ${{ needs.semantic-release.outputs.target_commitish }}
           body: ${{ needs.semantic-release.outputs.notes }}
+          generate_release_notes: ${{ needs.semantic-release.outputs.notes == '' }}
           files: dist/release/*
           fail_on_unmatched_files: true
         env:
