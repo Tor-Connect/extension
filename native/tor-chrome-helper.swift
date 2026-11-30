@@ -664,7 +664,8 @@ final class Helper {
               components.scheme?.lowercased() == "https",
               let host = components.host, !host.isEmpty else { return fallback }
         let port = components.port ?? 443
-        return host.contains(":") ? "[\(host)]:\(port)" : "\(host):\(port)"
+        let bareHost = host.hasPrefix("[") && host.hasSuffix("]") ? String(host.dropFirst().dropLast()) : host
+        return bareHost.contains(":") ? "[\(bareHost)]:\(port)" : "\(bareHost):\(port)"
     }
 
     // Measures TCP reachability of the WebTunnel URL host or other bridge
