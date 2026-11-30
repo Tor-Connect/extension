@@ -15,6 +15,15 @@ private let initialBridgeNoProgressTimeout: TimeInterval = 90
 private let bridgeRecoveryNoProgressTimeout: TimeInterval = 60
 private let maxUnattributedRecoveryAttempts = 2
 private let manualBridgeTimeoutMessage = "Could not connect through this bridge within 5 minutes."
+private let maxPingWorkerTimeout: TimeInterval = 90
+private let pingWorkerError = "Could not ping bridges."
+private let nativeOutputLock = NSLock()
+private let pingRequestLock = NSLock()
+private let pingProcessLock = NSLock()
+private let pingWorkerQueue = DispatchQueue(label: "org.torconnect.ping-worker", qos: .utility)
+private var pingRequestInProgress = false
+private var activePingProcess: Process?
+private var pingHostStopping = false
 
 final class Helper {
     private var tor: Process?
@@ -689,6 +698,7 @@ final class Helper {
         hints.ai_family = AF_UNSPEC
         hints.ai_socktype = SOCK_STREAM
         hints.ai_protocol = IPPROTO_TCP
+        let startedAt = DispatchTime.now().uptimeNanoseconds
         var resolved: UnsafeMutablePointer<addrinfo>?
         guard getaddrinfo(host, port, &hints, &resolved) == 0, let first = resolved else { return nil }
         defer { freeaddrinfo(first) }
@@ -699,7 +709,6 @@ final class Helper {
             if fd >= 0 {
                 let originalFlags = fcntl(fd, F_GETFL, 0)
                 _ = fcntl(fd, F_SETFL, originalFlags | O_NONBLOCK)
-                let start = DispatchTime.now().uptimeNanoseconds
                 let connectResult = Darwin.connect(fd, info.pointee.ai_addr, info.pointee.ai_addrlen)
                 var connected = connectResult == 0
                 if !connected && errno == EINPROGRESS {
@@ -711,7 +720,7 @@ final class Helper {
                         connected = getsockopt(fd, SOL_SOCKET, SO_ERROR, &socketError, &errorLength) == 0 && socketError == 0
                     }
                 }
-                let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
+                let elapsed = Double(DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000
                 _ = close(fd)
                 if connected { return elapsed }
             }
@@ -1666,7 +1675,105 @@ func writeMessage(_ object: [String: Any]) {
     guard let data = try? JSONSerialization.data(withJSONObject: object) else { return }
     var length = UInt32(data.count).littleEndian
     let prefix = Data(bytes: &length, count: 4)
+    nativeOutputLock.lock()
+    defer { nativeOutputLock.unlock() }
     FileHandle.standardOutput.write(prefix + data)
+}
+
+private func runPingWorker(_ request: [String: Any]) -> [String: Any] {
+    let failure: [String: Any] = ["id": request["id"] ?? 0, "ok": false, "error": pingWorkerError]
+    guard let requestData = try? JSONSerialization.data(withJSONObject: request) else { return failure }
+    let outputURL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("tor-connect-ping-\(UUID().uuidString).json")
+    guard FileManager.default.createFile(atPath: outputURL.path, contents: nil, attributes: [.posixPermissions: 0o600]),
+          let outputFile = try? FileHandle(forWritingTo: outputURL) else { return failure }
+    let process = Process()
+    defer {
+        try? outputFile.close()
+        try? FileManager.default.removeItem(at: outputURL)
+        pingProcessLock.lock()
+        if activePingProcess === process {
+            activePingProcess = nil
+        }
+        pingProcessLock.unlock()
+    }
+
+    process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
+    process.arguments = ["--internal-ping-worker"]
+    let inputPipe = Pipe()
+    process.standardInput = inputPipe
+    process.standardOutput = outputFile
+    process.standardError = FileHandle.nullDevice
+
+    do {
+        try process.run()
+        pingProcessLock.lock()
+        let stopping = pingHostStopping
+        if !stopping {
+            activePingProcess = process
+        }
+        pingProcessLock.unlock()
+        if stopping {
+            _ = Darwin.kill(process.processIdentifier, SIGKILL)
+            process.waitUntilExit()
+            return failure
+        }
+        try inputPipe.fileHandleForWriting.write(contentsOf: requestData)
+        try inputPipe.fileHandleForWriting.close()
+    } catch {
+        if process.isRunning {
+            _ = Darwin.kill(process.processIdentifier, SIGKILL)
+            process.waitUntilExit()
+        }
+        return failure
+    }
+
+    let deadline = ProcessInfo.processInfo.systemUptime + maxPingWorkerTimeout
+    while process.isRunning && ProcessInfo.processInfo.systemUptime < deadline {
+        Thread.sleep(forTimeInterval: 0.02)
+    }
+    guard !process.isRunning else {
+        _ = Darwin.kill(process.processIdentifier, SIGKILL)
+        process.waitUntilExit()
+        return failure
+    }
+    process.waitUntilExit()
+    guard process.terminationStatus == 0,
+          let data = try? Data(contentsOf: outputURL),
+          let response = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return failure }
+    return response
+}
+
+private func dispatchPingWorker(_ request: [String: Any]) {
+    pingRequestLock.lock()
+    guard !pingRequestInProgress else {
+        pingRequestLock.unlock()
+        var response: [String: Any] = ["ok": false, "error": pingWorkerError]
+        response["id"] = request["id"]
+        writeMessage(response)
+        return
+    }
+    pingRequestInProgress = true
+    pingRequestLock.unlock()
+
+    pingWorkerQueue.async {
+        var response = runPingWorker(request)
+        response["id"] = request["id"]
+        pingRequestLock.lock()
+        pingRequestInProgress = false
+        pingRequestLock.unlock()
+        writeMessage(response)
+    }
+}
+
+private func stopActivePingWorker() {
+    pingProcessLock.lock()
+    pingHostStopping = true
+    let process = activePingProcess
+    pingProcessLock.unlock()
+    if let process, process.isRunning {
+        _ = Darwin.kill(process.processIdentifier, SIGKILL)
+    }
 }
 
 let firefoxAddonID = "{92FAAAD1-58C8-461B-8447-0A43AE6CF002}"
@@ -1680,12 +1787,28 @@ let isChromeCaller = callerArguments.contains { argument in
         && callerOrigin.host == expectedExtensionID
         && (callerOrigin.path.isEmpty || callerOrigin.path == "/")
 }
+if callerArguments.contains("--internal-ping-worker") {
+    let data = FileHandle.standardInput.readDataToEndOfFile()
+    guard let request = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          request["command"] as? String == "ping" else { exit(2) }
+    let response = Helper().handle(request)
+    if let output = try? JSONSerialization.data(withJSONObject: response) {
+        FileHandle.standardOutput.write(output)
+        exit(0)
+    }
+    exit(2)
+}
 guard isChromeCaller || isFirefoxCaller else { exit(2) }
 let helper = Helper()
 while let prefix = readExact(4) {
     let length = prefix.withUnsafeBytes { $0.load(as: UInt32.self).littleEndian }
     guard length > 0, length <= 1_048_576, let data = readExact(Int(length)),
           let request = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { break }
-    writeMessage(helper.handle(request))
+    if request["command"] as? String == "ping" {
+        dispatchPingWorker(request)
+    } else {
+        writeMessage(helper.handle(request))
+    }
 }
+stopActivePingWorker()
 _ = helper.handle(["id": 0, "command": "stop"])

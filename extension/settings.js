@@ -525,6 +525,22 @@ function pingSingleBridge(line) {
   });
 }
 
+function resolveConnectedBridgeLine() {
+  let line = "";
+  if (connectedBridgeFingerprint) {
+    const matches = bridgeLines.filter((line) => parseBridgeLine(line).fingerprint.toLowerCase() === connectedBridgeFingerprint);
+    if (matches.length === 1) line = matches[0];
+  }
+  if (!line && connectedBridgeAddress) {
+    const matches = bridgeLines.filter((line) => parseBridgeLine(line).address.toLowerCase() === connectedBridgeAddress);
+    if (matches.length === 1) line = matches[0];
+  }
+  if (!line && !connectedBridgeFingerprint && !connectedBridgeAddress && connectedBridgeIndex !== null) {
+    line = bridgeLines.find((bridgeLine, index) => bridgeNumberForLine(bridgeLine, index) === connectedBridgeIndex) || "";
+  }
+  return line;
+}
+
 function renderBridgeList() {
   const openMenu = bridgeListNode.querySelector(".bridge-actions-menu[open]");
   const openMenuLine = openMenu?.closest(".settings-bridge-item")?.dataset.bridgeLine;
@@ -548,27 +564,18 @@ function renderBridgeList() {
     return;
   }
 
-  let connectedBridgeLine = "";
-  if (connectedBridgeFingerprint) {
-    const matches = bridgeLines.filter((line) => parseBridgeLine(line).fingerprint.toLowerCase() === connectedBridgeFingerprint);
-    if (matches.length === 1) connectedBridgeLine = matches[0];
-  }
-  if (!connectedBridgeLine && connectedBridgeAddress) {
-    const matches = bridgeLines.filter((line) => parseBridgeLine(line).address.toLowerCase() === connectedBridgeAddress);
-    if (matches.length === 1) connectedBridgeLine = matches[0];
-  }
+  const connectedBridgeLine = resolveConnectedBridgeLine();
 
   bridgeLines.forEach((line, index) => {
     const numberLabel = bridgeNumberForLine(line, index);
     const parts = parseBridgeLine(line);
-    const connected = connectedBridgeLine
-      ? line === connectedBridgeLine
-      : !connectedBridgeFingerprint && !connectedBridgeAddress && connectedBridgeIndex === numberLabel;
+    const connected = line === connectedBridgeLine;
     const enabled = !disabledBridgeLines.has(line);
     const item = document.createElement("article");
     item.className = "settings-bridge-item";
     item.dataset.bridgeIndex = String(index);
     item.dataset.bridgeLine = line;
+    item.dataset.ipv6 = String(/^\[[\da-f:]+\]:\d+$/i.test(parts.address));
     item.dataset.enabled = String(enabled);
     if (connected) item.dataset.connected = "true";
 
@@ -1249,6 +1256,7 @@ function sendStatus() {
       return;
     }
     const diagnosticLines = Array.isArray(result?.diagnostics) ? result.diagnostics : [];
+    const previousConnectedBridgeLine = resolveConnectedBridgeLine();
     const hasReportedBridge = Number(result?.currentBridgeIndex) > 0
       || Boolean(result?.bridgeAddress || result?.bridgeFingerprint);
     const active = result?.ok && (result.state === "connected"
@@ -1268,7 +1276,7 @@ function sendStatus() {
     }
     isConnected = result?.state === "connected";
     updateConnectionHealthStatus(result);
-    renderBridgeList();
+    if (resolveConnectedBridgeLine() !== previousConnectedBridgeLine) renderBridgeList();
     diagnosticTextNode.textContent = diagnosticLines.length ? diagnosticLines.join("\n")
       : result?.error || result?.message || t("No additional Tor diagnostics are available.");
 
