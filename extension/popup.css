@@ -3012,6 +3012,10 @@ html[dir="rtl"] body.popup-page .summary-route small.is-label {
   font-family: inherit;
   letter-spacing: 0;
 }
+html[dir="rtl"] body.popup-page .outdated-panel :not(svg):not(path) {
+  font-family: "Vazirmatn", "Space Grotesk", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0;
+}
 html[data-theme] body.popup-page button.connection-method-option[aria-checked="true"],
 html[data-theme] body.popup-page button.connection-method-option[aria-checked="true"]:hover {
   color: var(--pearl-method-selected);
