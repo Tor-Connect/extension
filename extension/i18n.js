@@ -44,10 +44,10 @@
   //
   //   <span data-i18n>Connect to Tor</span>
   //
-  // For attributes, use data-i18n-title / data-i18n-aria-label etc:
+  // For attributes, use data-i18n-title / data-i18n-aria-label / data-i18n-data-tooltip etc:
   //   <button data-i18n-aria-label="Open settings">…</button>
   // ---------------------------------------------------------------------------
-  const I18N_ATTRS = ["title", "aria-label", "aria-description", "placeholder", "alt"];
+  const I18N_ATTRS = ["title", "aria-label", "aria-description", "placeholder", "alt", "data-tooltip"];
 
   // Allowed inline tags for data-i18n-html translations (tag → [allowed attrs]).
   const ALLOWED_TAGS = { strong: [], em: [], code: [], br: [], a: ["href", "target", "rel"] };
