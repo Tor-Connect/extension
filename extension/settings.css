@@ -206,6 +206,7 @@ html[data-theme="light"] .picker-code-badge { background: var(--pearl-accent-sof
 .bridge-primary { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bridge-transport, .bridge-country-code { padding: 2px 6px; border: 1px solid var(--pearl-border); border-radius: 6px; color: var(--pearl-secondary); font: 11px/1.4 "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
 .bridge-address { min-width: 0; overflow-wrap: anywhere; color: var(--pearl-text); font: 500 14px/1.45 "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+.settings-bridge-item[data-transport="webtunnel"] .bridge-address { font-size: 12px; }
 .bridge-country-flag { font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; font-size: 15px; line-height: 1; }
 .bridge-in-use { padding: 2px 10px; border: 1px solid var(--pearl-accent-border); border-radius: 999px; color: var(--pearl-accent); background: var(--pearl-accent-soft); font-size: 11px; font-weight: 600; }
 .bridge-invalid { padding: 2px 10px; border: 1px solid #5c2020; border-radius: 999px; color: #f87171; background: #2c1010; font-size: 11px; font-weight: 600; }
