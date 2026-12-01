@@ -70,8 +70,10 @@ jobs:
           SEMANTIC_VERSION: ${{ steps.sr.outputs.new_release_version }}
         run: |
           if [[ "$SEMANTIC_RELEASED" == "true" ]]; then
-            printf 'released=true\nversion=%s\ncheckout_ref=v%s\ntarget_commitish=v%s\n' \
-              "$SEMANTIC_VERSION" "$SEMANTIC_VERSION" "$SEMANTIC_VERSION" >> "$GITHUB_OUTPUT"
+            release_tag="v$SEMANTIC_VERSION"
+            release_commit="$(git rev-parse "$release_tag^{commit}")"
+            printf 'released=true\nversion=%s\ncheckout_ref=%s\ntarget_commitish=%s\n' \
+              "$SEMANTIC_VERSION" "$release_tag" "$release_commit" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
