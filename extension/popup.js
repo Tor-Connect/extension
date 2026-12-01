@@ -1233,6 +1233,12 @@ function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayStat
   siteCheckSummaryNode.hidden = (displayState !== "connected"
     && !(failoverAwaitingCheck && result.state !== "connected"))
     || (!connected && !failoverAwaitingCheck);
+  const connectionRetrying = ["trying", "failed", "closed"].includes(result.bridgeActivity);
+  connectedDurationNode.hidden = displayState !== "connected"
+    || result.state !== "connected"
+    || connectionRetrying
+    || siteCheckFailed
+    || failoverAwaitingCheck;
   siteCheckBadgeNode.setAttribute("aria-label", t("Review site check: {summary}", { summary: checkSummary }));
   siteCheckSummaryNode.setAttribute("aria-label", t("Review site check: {summary}", { summary: checkSummary }));
   siteCheckBadgeNode.innerHTML = pending
@@ -1901,7 +1907,10 @@ function renderRoute(result = {}, visualState = connectionRevealPending && resul
   bridgeAttemptTimerNode.hidden = true;
   const siteCheckFailed = result.connectivityCheck === "failed"
     || (Array.isArray(result.siteChecks) && result.siteChecks.some((site) => site.state === "failed"));
-  connectedDurationNode.hidden = visualState !== "connected" || siteCheckFailed;
+  connectedDurationNode.hidden = visualState !== "connected"
+    || ["trying", "failed", "closed"].includes(result.bridgeActivity)
+    || siteCheckFailed
+    || siteCheckFailoverAwaitingCheck;
   copyBridgeButton.hidden = true;
   routeBridgeLine = "";
   const prevDetail = routeDetailNode.textContent;
@@ -2202,7 +2211,10 @@ function renderResult(result) {
           ? t("Add bridge lines in Settings to connect this way")
           : t("Tap the center to connect")
         : "";
-  const visibleDetail = siteCheckFailoverAwaitingCheck ? "" : detail;
+  const hasError = visualResult.state === "failed" || !visualResult.ok;
+  if (hasError) siteCheckSummaryNode.hidden = true;
+  const visibleDetail = hasError || (!siteCheckFailoverAwaitingCheck && siteCheckSummaryNode.hidden)
+    ? detail : "";
   setStatus(preferences.mode === "manual" && !bridgeEntries().length && visualResult.state === "disconnected"
     ? t("No bridges yet") : explain(visualResult), statusKind, visibleDetail);
   setToggleState(currentResult.state || "disconnected", currentResult.bridgeActivity, visualResult.state);
