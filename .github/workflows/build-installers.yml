@@ -108,12 +108,6 @@ jobs:
             exit 0
           fi
 
-          # The original attempt may have stopped after pushing the version commit
-          # but before uploading extension packages or creating the GitHub release.
-          python3 scripts/build-extension-package.py "$release_version"
-          python3 scripts/build-firefox-package.py "$release_version"
-          cp "dist/firefox/Tor-Connect-Firefox-Extension-$release_version.zip" dist/release/
-
           release_tag="v$release_version"
           checkout_ref="$release_commit"
           if git show-ref --verify --quiet "refs/tags/$release_tag"; then
@@ -124,6 +118,14 @@ jobs:
             fi
             checkout_ref="$release_tag"
           fi
+
+          # Build the recovered packages from the prepared release commit, which
+          # contains the matching minimum-helper compatibility versions.
+          git checkout --detach "$release_commit"
+          python3 scripts/build-extension-package.py "$release_version"
+          python3 scripts/build-firefox-package.py "$release_version"
+          cp "dist/firefox/Tor-Connect-Firefox-Extension-$release_version.zip" dist/release/
+
           printf 'released=true\nversion=%s\ncheckout_ref=%s\ntarget_commitish=%s\n' \
             "$release_version" "$checkout_ref" "$release_commit" >> "$GITHUB_OUTPUT"
       - name: Upload Chrome extension package
