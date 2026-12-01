@@ -2211,7 +2211,10 @@ function renderResult(result) {
           ? t("Add bridge lines in Settings to connect this way")
           : t("Tap the center to connect")
         : "";
-  const visibleDetail = siteCheckFailoverAwaitingCheck || !siteCheckSummaryNode.hidden ? "" : detail;
+  const hasError = visualResult.state === "failed" || !visualResult.ok;
+  if (hasError) siteCheckSummaryNode.hidden = true;
+  const visibleDetail = hasError || (!siteCheckFailoverAwaitingCheck && siteCheckSummaryNode.hidden)
+    ? detail : "";
   setStatus(preferences.mode === "manual" && !bridgeEntries().length && visualResult.state === "disconnected"
     ? t("No bridges yet") : explain(visualResult), statusKind, visibleDetail);
   setToggleState(currentResult.state || "disconnected", currentResult.bridgeActivity, visualResult.state);
