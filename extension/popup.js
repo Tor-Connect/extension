@@ -1230,9 +1230,7 @@ function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayStat
       }, 3200);
     }
   }
-  siteCheckSummaryNode.hidden = (displayState !== "connected"
-    && !(failoverAwaitingCheck && result.state !== "connected"))
-    || (!connected && !failoverAwaitingCheck);
+  siteCheckSummaryNode.hidden = displayState !== "connected" || !connected;
   const connectionRetrying = ["trying", "failed", "closed"].includes(result.bridgeActivity);
   connectedDurationNode.hidden = displayState !== "connected"
     || result.state !== "connected"
