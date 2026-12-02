@@ -838,6 +838,9 @@ async function advanceToNextRoute({ automatic = false } = {}) {
     connectionToggle.focus();
     closeSiteCheck();
   }
+  if (automatic) {
+    renderSiteCheck(currentResult, { dispatchAutoFailover: false, displayState: "starting" });
+  }
   setStatus(t("Connecting…"), "starting");
   try {
     if (preferences.mode === "manual") {
