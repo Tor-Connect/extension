@@ -425,9 +425,14 @@ final class Helper {
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = pipe
-            pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let outputHandle = pipe.fileHandleForReading
+            outputHandle.readabilityHandler = { [weak self] handle in
                 let data = handle.availableData
-                guard !data.isEmpty, let output = String(data: data, encoding: .utf8) else { return }
+                guard !data.isEmpty else {
+                    handle.readabilityHandler = nil
+                    return
+                }
+                guard let output = String(data: data, encoding: .utf8) else { return }
                 if let diagnostics = self?.safeDiagnostics(from: output), !diagnostics.isEmpty {
                     self?.lock.lock()
                     for diagnostic in diagnostics where self?.startupDiagnostics.contains(diagnostic) != true {
@@ -459,7 +464,8 @@ final class Helper {
                     self?.lock.unlock()
                 }
             }
-            process.terminationHandler = { [weak self] finishedProcess in
+            process.terminationHandler = { [weak self, outputHandle] finishedProcess in
+                outputHandle.readabilityHandler = nil
                 guard let self else { return }
                 self.lock.lock()
                 if self.state == "failed" && self.lastError == manualBridgeTimeoutMessage {
