@@ -64,7 +64,7 @@ async function getMachineArchitecture() {
 }
 
 getMachineArchitecture().then((installerArchitecture) => {
-  const windowsArchitecture = ["x86", "i386", "i686"].includes(installerArchitecture) ? "x86"
+  const windowsArchitecture = ["x86", "i386", "i686", "arm64", "aarch64"].includes(installerArchitecture) ? "x86"
     : ["x86_64", "x64"].includes(installerArchitecture) ? "x64" : "";
   const linuxArchitecture = ["arm64", "aarch64"].includes(installerArchitecture) ? "arm64"
     : ["x86_64", "x64"].includes(installerArchitecture) ? "amd64" : "";

@@ -46,7 +46,7 @@ if (-not $Firefox) {
     [System.IO.File]::WriteAllText((Join-Path $base 'extension-id'), $ExtensionId, [System.Text.UTF8Encoding]::new($false))
 }
 $windowsArchitecture = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
-$helperArchitecture = if ($windowsArchitecture -match '^(x86|i386|i686)$') { 'x86' } else { 'x64' }
+$helperArchitecture = if ($windowsArchitecture -match '^(x86|i386|i686|arm64|aarch64)$') { 'x86' } else { 'x64' }
 $helperUrl = "https://github.com/Tor-Connect/extension/releases/latest/download/Tor-Connect-Helper-Windows-$helperArchitecture.exe"
 try {
     Invoke-WebRequest -Uri $helperUrl -OutFile $exePath
