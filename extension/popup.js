@@ -168,6 +168,7 @@ let siteCheckFailoverBridgeSignature = "";
 let siteCheckFailoverTriedPositions = new Set();
 let siteCheckFailoverExpectedPosition = null;
 let siteCheckFailoverInProgress = false;
+let siteCheckFailoverStatusGeneration = 0;
 let automaticFailoverCancellationToken = 0;
 let siteCheckFailoverAwaitingCheck = false;
 let siteCheckFailoverPreviousConnectionId;
@@ -830,6 +831,11 @@ async function advanceToNextRoute({ automatic = false } = {}) {
       ? currentResult.siteChecks.map((site) => ({ ...site })) : [];
   }
   siteCheckFailoverInProgress = true;
+  siteCheckFailoverStatusGeneration += 1;
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = undefined;
+  }
   let automaticConnectIssued = false;
   nextRouteNode.disabled = true;
   if (!automatic) {
@@ -925,6 +931,7 @@ async function advanceToNextRoute({ automatic = false } = {}) {
   } finally {
     nextRouteNode.disabled = false;
     siteCheckFailoverInProgress = false;
+    siteCheckFailoverStatusGeneration += 1;
     if (automatic) {
       if (!automaticConnectIssued || failoverCancellationToken !== automaticFailoverCancellationToken) {
         siteCheckFailoverAwaitingCheck = false;
@@ -937,6 +944,7 @@ async function advanceToNextRoute({ automatic = false } = {}) {
         displayState: connectionRevealPending && currentResult.state === "connected" ? "starting" : currentResult.state,
       });
     }
+    if (["starting", "connected"].includes(currentResult.state)) pollForProgress();
   }
 }
 
@@ -1047,7 +1055,9 @@ function formatBytes(value) {
 
 async function refreshLiveStats() {
   if (liveStatsNode.hidden) return;
+  const failoverGeneration = siteCheckFailoverStatusGeneration;
   const result = await send("status");
+  if (failoverGeneration !== siteCheckFailoverStatusGeneration) return;
   const status = result || {};
   const displayState = connectionRevealPending && status.state === "connected" ? "starting" : status.state;
   updateLiveStats(status, status, displayState);
@@ -1173,11 +1183,14 @@ const SITE_CHECK_NAMES = ["torproject.org", "tor-connect.github.io"];
 function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayState = result.state } = {}) {
   const sites = Array.isArray(result.siteChecks) ? result.siteChecks : [];
   const total = SITE_CHECK_NAMES.length;
+  const isReplacementConnection = !siteCheckFailoverAwaitingCheck
+    || (result.connectedAt !== undefined && result.connectedAt !== siteCheckFailoverPreviousConnectionId);
   const replacementConnected = result.state === "connected"
     && !["trying", "failed", "closed"].includes(result.bridgeActivity);
-  const replacementCheckStarted = replacementConnected
+  const replacementConnectionConnected = replacementConnected && isReplacementConnection;
+  const replacementCheckStarted = replacementConnectionConnected
     && (result.connectivityCheck === "pending" || sites.some((site) => site.state === "pending"));
-  const replacementCheckSettled = replacementConnected
+  const replacementCheckSettled = replacementConnectionConnected
     && ["passed", "failed"].includes(result.connectivityCheck)
     && Number(result.connectivityCheckNextAt) > siteCheckFailoverPreviousCheckAt;
   if (siteCheckFailoverAwaitingCheck && (replacementCheckStarted
@@ -1233,7 +1246,7 @@ function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayStat
       }, 3200);
     }
   }
-  siteCheckSummaryNode.hidden = displayState !== "connected" || !connected;
+  siteCheckSummaryNode.hidden = automaticFailoverActive || displayState !== "connected" || !connected;
   const connectionRetrying = ["trying", "failed", "closed"].includes(result.bridgeActivity);
   connectedDurationNode.hidden = displayState !== "connected"
     || result.state !== "connected"
@@ -2271,9 +2284,13 @@ function renderProgress(result, visualState = result?.state) {
 }
 
 function pollForProgress() {
+  if (siteCheckFailoverInProgress) return;
   if (pollTimer) clearTimeout(pollTimer);
+  const failoverGeneration = siteCheckFailoverStatusGeneration;
   pollTimer = setTimeout(async () => {
-    renderResult(await send("status"));
+    const result = await send("status");
+    if (failoverGeneration !== siteCheckFailoverStatusGeneration || siteCheckFailoverInProgress) return;
+    renderResult(result);
   }, currentResult.state === "connected"
     ? (currentResult.exitRelayCountryCode ? 2000 : 500)
     : 1200);
