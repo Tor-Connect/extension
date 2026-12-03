@@ -2326,7 +2326,8 @@ function pollForProgress(recoveryDeadline = 0) {
     if (failoverGeneration !== siteCheckFailoverStatusGeneration || siteCheckFailoverInProgress) return;
     const hasStatus = Boolean(result?.state);
     if (hasStatus) renderResult(result);
-    const shouldRetryMissingStatus = !hasStatus && ["starting", "connected"].includes(currentResult.state);
+    const shouldRetryMissingStatus = !hasStatus
+      && (["starting", "connected"].includes(currentResult.state) || Date.now() < recoveryDeadline);
     const shouldRetryDisconnectedStatus = hasStatus
       && result.state === "disconnected"
       && Date.now() < recoveryDeadline;
