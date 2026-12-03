@@ -168,6 +168,7 @@ let siteCheckFailoverBridgeSignature = "";
 let siteCheckFailoverTriedPositions = new Set();
 let siteCheckFailoverExpectedPosition = null;
 let siteCheckFailoverInProgress = false;
+let siteCheckFailoverStatusGeneration = 0;
 let automaticFailoverCancellationToken = 0;
 let siteCheckFailoverAwaitingCheck = false;
 let siteCheckFailoverPreviousConnectionId;
@@ -176,6 +177,7 @@ let siteCheckFailoverPreviousSites = [];
 const t = (key, params) => (globalThis.torI18n?.t || ((s) => s))(key, params);
 const MAX_ENABLED_BRIDGES = 20;
 const LAST_MANUAL_BRIDGE_ID_KEY = "torConnectLastManualBridgeIdentity";
+const ROUTE_CONNECT_STATUS_RECOVERY_MS = 20_000;
 
 function normalizeSiteCheckIntervalMinutes(value) {
   const minutes = Number(value);
@@ -830,13 +832,23 @@ async function advanceToNextRoute({ automatic = false } = {}) {
       ? currentResult.siteChecks.map((site) => ({ ...site })) : [];
   }
   siteCheckFailoverInProgress = true;
+  siteCheckFailoverStatusGeneration += 1;
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = undefined;
+  }
   let automaticConnectIssued = false;
+  let routeConnectRequestStartedAt = 0;
+  let routeConnectReplyReceived = false;
   nextRouteNode.disabled = true;
   if (!automatic) {
     // Focus the toggle before closing the sheet so the popup does not lose focus
     // (Chrome closes the popup the moment focus leaves the window).
     connectionToggle.focus();
     closeSiteCheck();
+  }
+  if (automatic) {
+    renderSiteCheck(currentResult, { dispatchAutoFailover: false, displayState: "starting" });
   }
   setStatus(t("Connecting…"), "starting");
   try {
@@ -894,14 +906,23 @@ async function advanceToNextRoute({ automatic = false } = {}) {
         siteCheckFailoverExpectedPosition = automatic ? automaticNextPosition : null;
         if (!automatic) rememberManualBridgeAttempt(nextLine);
         if (automatic) automaticConnectIssued = true;
-        renderResult(await send("connect", request));
+        routeConnectRequestStartedAt = Date.now();
+        const connectResult = await send("connect", request);
+        routeConnectReplyReceived = Boolean(connectResult?.state);
+        if (connectResult) renderResult(connectResult);
       } else if (!automatic && entries.length === 1) {
         if (!(await stopTorBeforeRouteChange())) return;
-        renderResult(await connectWithSavedPreferences());
+        routeConnectRequestStartedAt = Date.now();
+        const connectResult = await connectWithSavedPreferences();
+        routeConnectReplyReceived = Boolean(connectResult?.state);
+        if (connectResult) renderResult(connectResult);
       }
     } else if (!automatic) {
       if (!(await stopTorBeforeRouteChange())) return;
-      renderResult(await send("connect", { mode: "snowflake", bridges: "" }));
+      routeConnectRequestStartedAt = Date.now();
+      const connectResult = await send("connect", { mode: "snowflake", bridges: "" });
+      routeConnectReplyReceived = Boolean(connectResult?.state);
+      if (connectResult) renderResult(connectResult);
     } else {
       const cancellationToken = automaticFailoverCancellationToken;
       if (!(await stopTorBeforeRouteChange())) return;
@@ -913,15 +934,19 @@ async function advanceToNextRoute({ automatic = false } = {}) {
         return;
       }
       automaticConnectIssued = true;
-      renderResult(await send("connect", {
+      routeConnectRequestStartedAt = Date.now();
+      const connectResult = await send("connect", {
         mode: "snowflake",
         bridges: "",
         exitCountry: preferences.exitCountry || ""
-      }));
+      });
+      routeConnectReplyReceived = Boolean(connectResult?.state);
+      if (connectResult) renderResult(connectResult);
     }
   } finally {
     nextRouteNode.disabled = false;
     siteCheckFailoverInProgress = false;
+    siteCheckFailoverStatusGeneration += 1;
     if (automatic) {
       if (!automaticConnectIssued || failoverCancellationToken !== automaticFailoverCancellationToken) {
         siteCheckFailoverAwaitingCheck = false;
@@ -933,6 +958,14 @@ async function advanceToNextRoute({ automatic = false } = {}) {
         dispatchAutoFailover: false,
         displayState: connectionRevealPending && currentResult.state === "connected" ? "starting" : currentResult.state,
       });
+    }
+    if (routeConnectRequestStartedAt && !routeConnectReplyReceived) {
+      void recoverRouteStatus(
+        siteCheckFailoverStatusGeneration,
+        routeConnectRequestStartedAt + ROUTE_CONNECT_STATUS_RECOVERY_MS
+      );
+    } else if (["starting", "connected"].includes(currentResult.state)) {
+      pollForProgress();
     }
   }
 }
@@ -1044,7 +1077,9 @@ function formatBytes(value) {
 
 async function refreshLiveStats() {
   if (liveStatsNode.hidden) return;
+  const failoverGeneration = siteCheckFailoverStatusGeneration;
   const result = await send("status");
+  if (failoverGeneration !== siteCheckFailoverStatusGeneration) return;
   const status = result || {};
   const displayState = connectionRevealPending && status.state === "connected" ? "starting" : status.state;
   updateLiveStats(status, status, displayState);
@@ -1170,11 +1205,14 @@ const SITE_CHECK_NAMES = ["torproject.org", "tor-connect.github.io"];
 function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayState = result.state } = {}) {
   const sites = Array.isArray(result.siteChecks) ? result.siteChecks : [];
   const total = SITE_CHECK_NAMES.length;
+  const isReplacementConnection = !siteCheckFailoverAwaitingCheck
+    || (result.connectedAt !== undefined && result.connectedAt !== siteCheckFailoverPreviousConnectionId);
   const replacementConnected = result.state === "connected"
     && !["trying", "failed", "closed"].includes(result.bridgeActivity);
-  const replacementCheckStarted = replacementConnected
+  const replacementConnectionConnected = replacementConnected && isReplacementConnection;
+  const replacementCheckStarted = replacementConnectionConnected
     && (result.connectivityCheck === "pending" || sites.some((site) => site.state === "pending"));
-  const replacementCheckSettled = replacementConnected
+  const replacementCheckSettled = replacementConnectionConnected
     && ["passed", "failed"].includes(result.connectivityCheck)
     && Number(result.connectivityCheckNextAt) > siteCheckFailoverPreviousCheckAt;
   if (siteCheckFailoverAwaitingCheck && (replacementCheckStarted
@@ -1230,7 +1268,7 @@ function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayStat
       }, 3200);
     }
   }
-  siteCheckSummaryNode.hidden = displayState !== "connected" || !connected;
+  siteCheckSummaryNode.hidden = automaticFailoverActive || displayState !== "connected" || !connected;
   const connectionRetrying = ["trying", "failed", "closed"].includes(result.bridgeActivity);
   connectedDurationNode.hidden = displayState !== "connected"
     || result.state !== "connected"
@@ -2267,11 +2305,36 @@ function renderProgress(result, visualState = result?.state) {
   connectionProgress.setAttribute("aria-valuenow", String(value));
 }
 
-function pollForProgress() {
+async function recoverRouteStatus(failoverGeneration, recoveryDeadline) {
+  const result = await send("status");
+  if (failoverGeneration !== siteCheckFailoverStatusGeneration || siteCheckFailoverInProgress) return;
+  const hasStatus = Boolean(result?.state);
+  if (hasStatus) renderResult(result);
+  if ((!hasStatus || result.state === "disconnected") && Date.now() < recoveryDeadline) {
+    pollForProgress(recoveryDeadline);
+  }
+}
+
+function pollForProgress(recoveryDeadline = 0) {
+  if (siteCheckFailoverInProgress) return;
   if (pollTimer) clearTimeout(pollTimer);
+  const recoveringRouteChange = recoveryDeadline > Date.now();
+  if (!recoveringRouteChange && !["starting", "connected"].includes(currentResult.state)) return;
+  const failoverGeneration = siteCheckFailoverStatusGeneration;
   pollTimer = setTimeout(async () => {
-    renderResult(await send("status"));
-  }, currentResult.state === "connected"
+    const result = await send("status");
+    if (failoverGeneration !== siteCheckFailoverStatusGeneration || siteCheckFailoverInProgress) return;
+    const hasStatus = Boolean(result?.state);
+    if (hasStatus) renderResult(result);
+    const shouldRetryMissingStatus = !hasStatus
+      && (["starting", "connected"].includes(currentResult.state) || Date.now() < recoveryDeadline);
+    const shouldRetryDisconnectedStatus = hasStatus
+      && result.state === "disconnected"
+      && Date.now() < recoveryDeadline;
+    if (shouldRetryMissingStatus || shouldRetryDisconnectedStatus) {
+      pollForProgress(recoveryDeadline);
+    }
+  }, recoveringRouteChange ? 1200 : currentResult.state === "connected"
     ? (currentResult.exitRelayCountryCode ? 2000 : 500)
     : 1200);
 }
