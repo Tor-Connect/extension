@@ -2326,7 +2326,11 @@ function pollForProgress(recoveryDeadline = 0) {
     if (failoverGeneration !== siteCheckFailoverStatusGeneration || siteCheckFailoverInProgress) return;
     const hasStatus = Boolean(result?.state);
     if (hasStatus) renderResult(result);
-    if ((!hasStatus || result.state === "disconnected") && Date.now() < recoveryDeadline) {
+    const shouldRetryMissingStatus = !hasStatus && ["starting", "connected"].includes(currentResult.state);
+    const shouldRetryDisconnectedStatus = hasStatus
+      && result.state === "disconnected"
+      && Date.now() < recoveryDeadline;
+    if (shouldRetryMissingStatus || shouldRetryDisconnectedStatus) {
       pollForProgress(recoveryDeadline);
     }
   }, recoveringRouteChange ? 1200 : currentResult.state === "connected"
