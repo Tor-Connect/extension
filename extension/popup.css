@@ -3189,3 +3189,16 @@ html[data-theme="light"] {
 }
 html[data-theme] body.popup-page .stats-transfer strong { color: var(--pearl-stats-total); }
 html[data-theme] body.popup-page .stats-transfer small { color: var(--pearl-stats-rate); }
+
+/* Keep the Earth subdued until Tor is connected, across all popup themes. */
+html[data-theme] body.popup-page .orbit-card:not([data-state="connected"]) #globeEarthImage {
+  filter: grayscale(1) brightness(.84);
+  transition: filter .4s ease;
+}
+html[data-theme] body.popup-page .orbit-card[data-state="connected"] #globeEarthImage {
+  filter: none;
+}
+html[data-theme] body.popup-page .globe-dots,
+html[data-theme] body.popup-page .globe-country-skin {
+  display: none !important;
+}
