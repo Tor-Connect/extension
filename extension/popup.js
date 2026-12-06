@@ -21,6 +21,8 @@ const globeSkinDE = document.querySelector("#globeSkinDE");
 const globeSkinJP = document.querySelector("#globeSkinJP");
 const globeSkinBR = document.querySelector("#globeSkinBR");
 const globeRouteDrawNode = document.querySelector("#globeRouteDraw");
+const globePlaneNode = document.querySelector("#globePlane");
+const globePlaneMotionNode = document.querySelector("#globePlaneMotion");
 const globeRouteFlowNode = document.querySelector("#globeRouteFlow");
 const globeExitNodeEl = document.querySelector("#globeExitNode");
 const globeExitLabelNode = document.querySelector("#globeExitLabel");
@@ -163,6 +165,7 @@ let connectionRevealFallbackTimer;
 let connectionRevealReleased = false;
 let globeOrientationExitCode = "";
 let globeRotationPlayed = false;
+let globePlaneAnimationPlayed = false;
 let siteCheckBadgeHideTimer;
 let siteCheckBadgeState = "";
 let siteCheckFailoverBridgeSignature = "";
@@ -494,7 +497,8 @@ function renderGlobe(result = {}, visualState = result.state || "disconnected") 
     });
     const routeSide = exitX < 160 ? -1 : 1;
     const routePath = `M160 294 C ${160 + routeSide * 158} 292 ${160 + routeSide * 144} ${exitY + 13} ${exitX} ${exitY}`;
-    globeRouteDrawNode?.querySelectorAll("path").forEach((path) => path.setAttribute("d", routePath));
+    globeRouteDrawNode?.querySelector(".draw")?.setAttribute("d", routePath);
+    globePlaneMotionNode?.setAttribute("path", routePath);
     globeRouteFlowNode?.querySelectorAll("path").forEach((path) => path.setAttribute("d", routePath));
     globeRouteFlowNode?.querySelector("animateMotion")?.setAttribute("path", routePath);
     if (globeExitLabelNode) {
@@ -542,7 +546,12 @@ function renderGlobe(result = {}, visualState = result.state || "disconnected") 
       drawPath.style.strokeDasharray = "100";
       drawPath.style.strokeDashoffset = "100";
       void drawPath.getBBox();
-      drawPath.style.animation = "globe-route-draw 1s ease-in-out both";
+      drawPath.style.animation = "globe-route-draw 1s linear both";
+      if (!globePlaneAnimationPlayed && typeof globePlaneMotionNode?.beginElement === "function") {
+        setGlobeGroupVisible(globePlaneNode, true);
+        globePlaneMotionNode.beginElement();
+        globePlaneAnimationPlayed = true;
+      }
       drawPath.addEventListener("animationend", () => {
         globeRouteDrawComplete = true;
         renderGlobe(currentResult, connectionRevealPending ? "starting" : currentResult?.state || "disconnected");

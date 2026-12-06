@@ -2878,11 +2878,18 @@ html[data-theme="light"] body.popup-page .globe-exit-core {
 
 /* Preserve the design's solid route reveal while connecting and animated
    dashed route once connected, with a readable accent in both themes. */
-body.popup-page #globeRouteDraw path { stroke: var(--pearl-accent); stroke-width: 3; }
+body.popup-page #globeRouteDraw .draw { stroke: var(--pearl-accent); stroke-width: 4.5; }
+body.popup-page #globePlane .globe-plane-shape {
+  fill: var(--pearl-text);
+  stroke: var(--pearl-page);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pearl-accent) 70%, transparent));
+}
 body.popup-page #globeRouteFlow path:first-child { stroke: var(--pearl-accent); stroke-opacity: .3; stroke-width: 3; }
 body.popup-page #globeRouteFlow path:nth-child(2) { stroke: var(--pearl-accent); stroke-opacity: .9; stroke-width: 2.5; stroke-dasharray: 2 12; animation: globe-route-flow 1.2s linear infinite; }
 body.popup-page #globeRouteFlow circle { fill: var(--pearl-text); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--pearl-text) 75%, transparent)); }
-html[data-theme="light"] body.popup-page #globeRouteDraw path { stroke: var(--pearl-accent); stroke-width: 3; }
+html[data-theme="light"] body.popup-page #globeRouteDraw .draw { stroke: var(--pearl-accent); stroke-width: 4.5; }
 html[data-theme="light"] body.popup-page #globeRouteFlow path { stroke: var(--pearl-accent); }
 
 /* Pearl palette shared by the popup and Settings. */
