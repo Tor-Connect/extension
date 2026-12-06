@@ -16,6 +16,7 @@ const globeStageNode = document.querySelector("#globeStage");
 const globeDotsBridgeNode = document.querySelector("#globeDotsBridge");
 const globeDotsSnowNode = document.querySelector("#globeDotsSnow");
 const globeSnowfallNode = document.querySelector("#globeSnowfall");
+const globeEarthImageNode = document.querySelector("#globeEarthImage");
 const globeSkinDE = document.querySelector("#globeSkinDE");
 const globeSkinJP = document.querySelector("#globeSkinJP");
 const globeSkinBR = document.querySelector("#globeSkinBR");
@@ -212,6 +213,11 @@ function radians(degrees) { return degrees * Math.PI / 180; }
 const GLOBE_RADIUS = 116;
 const GLOBE_PITCH = radians(11);
 const GLOBE_GRID_STEP = 3.5;
+const GLOBE_EARTH_TEXTURES = [
+  { longitude: 20, path: "assets/globe-earth-europe.jpg" },
+  { longitude: 138, path: "assets/globe-earth-asia.jpg" },
+  { longitude: -52, path: "assets/globe-earth-south-america.jpg" }
+];
 const CONNECTION_REVEAL_FALLBACK_MS = 4000;
 let globeLandMask;
 let globeLandMaskPromise;
@@ -461,6 +467,15 @@ function renderGlobe(result = {}, visualState = result.state || "disconnected") 
   const centerLongitude = isOn && orientationCenter
     ? radians(orientationCenter[1])
     : radians(20);
+  const textureLongitude = orientationCenter?.[1] ?? 20;
+  const earthTexture = GLOBE_EARTH_TEXTURES.reduce((nearest, texture) => {
+    const distance = Math.abs(((textureLongitude - texture.longitude + 540) % 360) - 180);
+    return distance < nearest.distance ? { path: texture.path, distance } : nearest;
+  }, { path: GLOBE_EARTH_TEXTURES[0].path, distance: Infinity }).path;
+  if (globeEarthImageNode?.dataset.texture !== earthTexture) {
+    globeEarthImageNode?.setAttribute("href", chrome.runtime.getURL(earthTexture));
+    if (globeEarthImageNode) globeEarthImageNode.dataset.texture = earthTexture;
+  }
   renderGeographicDotMap(globeMapNode, centerLongitude);
   if (!globeLandMask) {
     loadGlobeLandMask().then((mask) => {
@@ -504,10 +519,10 @@ function renderGlobe(result = {}, visualState = result.state || "disconnected") 
     globeRotationPlayed = true;
     routeCardNode.dataset.globeRotating = "true";
     setGlobeRotationBrightness(true);
-    if (!reduceRouteMotion && typeof globeMapNode?.animate === "function") {
-      globeMapNode.style.transformBox = "view-box";
-      globeMapNode.style.transformOrigin = "160px 160px";
-      globeMapNode.animate([
+    if (!reduceRouteMotion && typeof globeEarthImageNode?.animate === "function") {
+      globeEarthImageNode.style.transformBox = "view-box";
+      globeEarthImageNode.style.transformOrigin = "160px 160px";
+      globeEarthImageNode.animate([
         { transform: "rotate(-50deg) scale(.94)" },
         { transform: "none" }
       ], { duration: 900, easing: "cubic-bezier(.2,.8,.2,1)" });
