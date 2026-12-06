@@ -3209,3 +3209,14 @@ html[data-theme] body.popup-page .globe-dots,
 html[data-theme] body.popup-page .globe-country-skin {
   display: none !important;
 }
+html[data-theme="dark"] body.popup-page #globePlane .globe-plane-shape,
+html[data-theme="dim"] body.popup-page #globePlane .globe-plane-shape {
+  fill: #FFFFFF;
+  stroke: #FFFFFF;
+  filter: none;
+}
+html[data-theme="light"] body.popup-page #globePlane .globe-plane-shape {
+  fill: #000000;
+  stroke: #000000;
+  filter: none;
+}
