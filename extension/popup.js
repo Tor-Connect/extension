@@ -16,10 +16,13 @@ const globeStageNode = document.querySelector("#globeStage");
 const globeDotsBridgeNode = document.querySelector("#globeDotsBridge");
 const globeDotsSnowNode = document.querySelector("#globeDotsSnow");
 const globeSnowfallNode = document.querySelector("#globeSnowfall");
+const globeEarthImageNode = document.querySelector("#globeEarthImage");
 const globeSkinDE = document.querySelector("#globeSkinDE");
 const globeSkinJP = document.querySelector("#globeSkinJP");
 const globeSkinBR = document.querySelector("#globeSkinBR");
 const globeRouteDrawNode = document.querySelector("#globeRouteDraw");
+const globePlaneNode = document.querySelector("#globePlane");
+const globePlaneMotionNode = document.querySelector("#globePlaneMotion");
 const globeRouteFlowNode = document.querySelector("#globeRouteFlow");
 const globeExitNodeEl = document.querySelector("#globeExitNode");
 const globeExitLabelNode = document.querySelector("#globeExitLabel");
@@ -162,6 +165,7 @@ let connectionRevealFallbackTimer;
 let connectionRevealReleased = false;
 let globeOrientationExitCode = "";
 let globeRotationPlayed = false;
+let globePlaneAnimationPlayed = false;
 let siteCheckBadgeHideTimer;
 let siteCheckBadgeState = "";
 let siteCheckFailoverBridgeSignature = "";
@@ -212,6 +216,11 @@ function radians(degrees) { return degrees * Math.PI / 180; }
 const GLOBE_RADIUS = 116;
 const GLOBE_PITCH = radians(11);
 const GLOBE_GRID_STEP = 3.5;
+const GLOBE_EARTH_TEXTURES = [
+  { longitude: 20, path: "assets/globe-earth-europe.jpg", lightPath: "assets/globe-earth-europe-light.png" },
+  { longitude: 138, path: "assets/globe-earth-asia.jpg", lightPath: "assets/globe-earth-asia-light.png" },
+  { longitude: -90, path: "assets/globe-earth-south-america.jpg", lightPath: "assets/globe-earth-south-america-light.png" }
+];
 const CONNECTION_REVEAL_FALLBACK_MS = 4000;
 let globeLandMask;
 let globeLandMaskPromise;
@@ -458,9 +467,20 @@ function renderGlobe(result = {}, visualState = result.state || "disconnected") 
   setGlobeGroupVisible(globeDotsSnowNode, snow);
   GLOBE_SKINS.forEach((skin) => setGlobeGroupVisible(skin, false));
   const orientationCenter = EXIT_COUNTRY_CENTERS[globeOrientationExitCode];
+  const textureLongitude = orientationCenter?.[1] ?? 20;
+  const selectedEarthTexture = GLOBE_EARTH_TEXTURES.reduce((nearest, texture) => {
+    const distance = Math.abs(((textureLongitude - texture.longitude + 540) % 360) - 180);
+    return distance < nearest.distance ? { ...texture, distance } : nearest;
+  }, { ...GLOBE_EARTH_TEXTURES[0], distance: Infinity });
   const centerLongitude = isOn && orientationCenter
-    ? radians(orientationCenter[1])
+    ? radians(selectedEarthTexture.longitude)
     : radians(20);
+  const earthTexturePath = document.documentElement.dataset.theme === "light"
+    ? selectedEarthTexture.lightPath : selectedEarthTexture.path;
+  if (globeEarthImageNode?.dataset.texture !== earthTexturePath) {
+    globeEarthImageNode?.setAttribute("href", chrome.runtime.getURL(earthTexturePath));
+    if (globeEarthImageNode) globeEarthImageNode.dataset.texture = earthTexturePath;
+  }
   renderGeographicDotMap(globeMapNode, centerLongitude);
   if (!globeLandMask) {
     loadGlobeLandMask().then((mask) => {
@@ -477,9 +497,10 @@ function renderGlobe(result = {}, visualState = result.state || "disconnected") 
       circle.setAttribute("cx", String(exitX));
       circle.setAttribute("cy", String(exitY));
     });
-    const routeSide = exitX < 160 ? -1 : 1;
+    const routeSide = 1;
     const routePath = `M160 294 C ${160 + routeSide * 158} 292 ${160 + routeSide * 144} ${exitY + 13} ${exitX} ${exitY}`;
-    globeRouteDrawNode?.querySelectorAll("path").forEach((path) => path.setAttribute("d", routePath));
+    globeRouteDrawNode?.querySelector(".draw")?.setAttribute("d", routePath);
+    globePlaneMotionNode?.setAttribute("path", routePath);
     globeRouteFlowNode?.querySelectorAll("path").forEach((path) => path.setAttribute("d", routePath));
     globeRouteFlowNode?.querySelector("animateMotion")?.setAttribute("path", routePath);
     if (globeExitLabelNode) {
@@ -504,10 +525,10 @@ function renderGlobe(result = {}, visualState = result.state || "disconnected") 
     globeRotationPlayed = true;
     routeCardNode.dataset.globeRotating = "true";
     setGlobeRotationBrightness(true);
-    if (!reduceRouteMotion && typeof globeMapNode?.animate === "function") {
-      globeMapNode.style.transformBox = "view-box";
-      globeMapNode.style.transformOrigin = "160px 160px";
-      globeMapNode.animate([
+    if (!reduceRouteMotion && typeof globeEarthImageNode?.animate === "function") {
+      globeEarthImageNode.style.transformBox = "view-box";
+      globeEarthImageNode.style.transformOrigin = "160px 160px";
+      globeEarthImageNode.animate([
         { transform: "rotate(-50deg) scale(.94)" },
         { transform: "none" }
       ], { duration: 900, easing: "cubic-bezier(.2,.8,.2,1)" });
@@ -527,7 +548,12 @@ function renderGlobe(result = {}, visualState = result.state || "disconnected") 
       drawPath.style.strokeDasharray = "100";
       drawPath.style.strokeDashoffset = "100";
       void drawPath.getBBox();
-      drawPath.style.animation = "globe-route-draw 1s ease-in-out both";
+      drawPath.style.animation = "globe-route-draw 1s linear both";
+      if (!globePlaneAnimationPlayed && typeof globePlaneMotionNode?.beginElement === "function") {
+        setGlobeGroupVisible(globePlaneNode, true);
+        globePlaneMotionNode.beginElement();
+        globePlaneAnimationPlayed = true;
+      }
       drawPath.addEventListener("animationend", () => {
         globeRouteDrawComplete = true;
         renderGlobe(currentResult, connectionRevealPending ? "starting" : currentResult?.state || "disconnected");
