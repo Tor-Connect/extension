@@ -217,9 +217,9 @@ const GLOBE_RADIUS = 116;
 const GLOBE_PITCH = radians(11);
 const GLOBE_GRID_STEP = 3.5;
 const GLOBE_EARTH_TEXTURES = [
-  { longitude: 20, path: "assets/globe-earth-europe.jpg" },
-  { longitude: 138, path: "assets/globe-earth-asia.jpg" },
-  { longitude: -90, path: "assets/globe-earth-south-america.jpg" }
+  { longitude: 20, path: "assets/globe-earth-europe.jpg", lightPath: "assets/globe-earth-europe-light.png" },
+  { longitude: 138, path: "assets/globe-earth-asia.jpg", lightPath: "assets/globe-earth-asia-light.png" },
+  { longitude: -90, path: "assets/globe-earth-south-america.jpg", lightPath: "assets/globe-earth-south-america-light.png" }
 ];
 const CONNECTION_REVEAL_FALLBACK_MS = 4000;
 let globeLandMask;
@@ -475,9 +475,11 @@ function renderGlobe(result = {}, visualState = result.state || "disconnected") 
   const centerLongitude = isOn && orientationCenter
     ? radians(selectedEarthTexture.longitude)
     : radians(20);
-  if (globeEarthImageNode?.dataset.texture !== selectedEarthTexture.path) {
-    globeEarthImageNode?.setAttribute("href", chrome.runtime.getURL(selectedEarthTexture.path));
-    if (globeEarthImageNode) globeEarthImageNode.dataset.texture = selectedEarthTexture.path;
+  const earthTexturePath = document.documentElement.dataset.theme === "light"
+    ? selectedEarthTexture.lightPath : selectedEarthTexture.path;
+  if (globeEarthImageNode?.dataset.texture !== earthTexturePath) {
+    globeEarthImageNode?.setAttribute("href", chrome.runtime.getURL(earthTexturePath));
+    if (globeEarthImageNode) globeEarthImageNode.dataset.texture = earthTexturePath;
   }
   renderGeographicDotMap(globeMapNode, centerLongitude);
   if (!globeLandMask) {
