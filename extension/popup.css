@@ -3198,6 +3198,12 @@ html[data-theme] body.popup-page .stats-transfer strong { color: var(--pearl-sta
 html[data-theme] body.popup-page .stats-transfer small { color: var(--pearl-stats-rate); }
 
 /* Keep the Earth subdued until Tor is connected, across all popup themes. */
+html[data-theme] body.popup-page .orbit-card:not([data-state="connected"]) #globeEarthImage,
+html[data-theme] body.popup-page .orbit-card[data-activity="trying"] #globeEarthImage,
+html[data-theme] body.popup-page .orbit-card[data-activity="failed"] #globeEarthImage,
+html[data-theme] body.popup-page .orbit-card[data-activity="closed"] #globeEarthImage {
+  display: none;
+}
 html[data-theme] body.popup-page .orbit-card:not([data-state="connected"]) #globeEarthImage {
   filter: grayscale(1) brightness(.84);
   transition: filter .4s ease;
@@ -3205,9 +3211,17 @@ html[data-theme] body.popup-page .orbit-card:not([data-state="connected"]) #glob
 html[data-theme] body.popup-page .orbit-card[data-state="connected"] #globeEarthImage {
   filter: none;
 }
-html[data-theme] body.popup-page .globe-dots,
-html[data-theme] body.popup-page .globe-country-skin {
+html[data-theme] body.popup-page .orbit-card[data-state="connected"]:not([data-activity="trying"]):not([data-activity="failed"]):not([data-activity="closed"]) .globe-dots,
+html[data-theme] body.popup-page .orbit-card[data-state="connected"]:not([data-activity="trying"]):not([data-activity="failed"]):not([data-activity="closed"]) .globe-country-skin {
   display: none !important;
+}
+html[data-theme] body.popup-page .orbit-card[data-state="connected"][data-activity="trying"] .globe-dots circle,
+html[data-theme] body.popup-page .orbit-card[data-state="connected"][data-activity="failed"] .globe-dots circle,
+html[data-theme] body.popup-page .orbit-card[data-state="connected"][data-activity="closed"] .globe-dots circle {
+  fill: var(--pearl-globe-dim) !important;
+}
+html[data-theme] body.popup-page .orbit-card[data-state="connected"][data-activity="trying"] .globe-dots circle {
+  animation-play-state: running;
 }
 html[data-theme="dark"] body.popup-page #globePlane .globe-plane-shape,
 html[data-theme="dim"] body.popup-page #globePlane .globe-plane-shape {
