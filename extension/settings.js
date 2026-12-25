@@ -8,9 +8,15 @@ const connectionStatusMessageNode = document.querySelector("#connectionStatusMes
 const diagnosticTextNode = document.querySelector("#diagnosticText");
 const pasteButton = document.querySelector("#pasteBridges");
 const importFileButton = document.querySelector("#importBridgeFile");
+const scanBridgeQrButton = document.querySelector("#scanBridgeQr");
 const importMenuToggle = document.querySelector("#importMenuToggle");
 const importMenu = document.querySelector("#importMenu");
 const bridgeFileInput = document.querySelector("#bridgeFileInput");
+const qrScannerDialog = document.querySelector("#qrScannerDialog");
+const closeQrScannerButton = document.querySelector("#closeQrScanner");
+const qrScannerVideo = document.querySelector("#qrScannerVideo");
+const qrScannerStatus = document.querySelector("#qrScannerStatus");
+const qrScannerCanvas = document.createElement("canvas");
 const pingButton = document.querySelector("#pingBridges");
 const pingButtonLabel = pingButton.querySelector("span");
 const clearButton = document.querySelector("#clearBridges");
@@ -69,6 +75,9 @@ let countryResults = new Map();
 let isPingingBridges = false;
 let isCopyingAllBridges = false;
 let copyAllSuccessTimer = null;
+let qrCameraStream = null;
+let qrScanTimer = null;
+let qrScanSession = 0;
 let connectedBridgeIndex = null;
 let connectedBridgeAddress = "";
 let connectedBridgeFingerprint = "";
@@ -1112,6 +1121,85 @@ function importBridgeText(text, sourceName = t("Clipboard")) {
   saveBridgeList(savedText, invalidCount ? "warning" : "success");
 }
 
+function bridgeTextFromQrPayload(payload) {
+  try {
+    const decoded = JSON.parse(payload);
+    if (typeof decoded === "string") return decoded;
+    if (Array.isArray(decoded) && decoded.every((line) => typeof line === "string")) return decoded.join("\n");
+  } catch {
+    // QR codes can also contain plain bridge text.
+  }
+  return payload;
+}
+
+function stopQrScanner() {
+  qrScanSession++;
+  clearTimeout(qrScanTimer);
+  qrScanTimer = null;
+  qrCameraStream?.getTracks().forEach((track) => track.stop());
+  qrCameraStream = null;
+  qrScannerVideo.srcObject = null;
+}
+
+function scanQrFrame(session) {
+  if (session !== qrScanSession || !qrScannerDialog.open) return;
+  if (qrScannerVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && qrScannerVideo.videoWidth) {
+    const scale = Math.min(1, 720 / qrScannerVideo.videoWidth);
+    const width = Math.max(1, Math.round(qrScannerVideo.videoWidth * scale));
+    const height = Math.max(1, Math.round(qrScannerVideo.videoHeight * scale));
+    qrScannerCanvas.width = width;
+    qrScannerCanvas.height = height;
+    const context = qrScannerCanvas.getContext("2d", { willReadFrequently: true });
+    if (context) {
+      context.drawImage(qrScannerVideo, 0, 0, width, height);
+      const image = context.getImageData(0, 0, width, height);
+      const result = globalThis.jsQR(image.data, image.width, image.height, { inversionAttempts: "attemptBoth" });
+      if (result?.data) {
+        stopQrScanner();
+        qrScannerDialog.close();
+        importBridgeText(bridgeTextFromQrPayload(result.data), t("QR code"));
+        return;
+      }
+    }
+  }
+  qrScanTimer = setTimeout(() => scanQrFrame(session), 120);
+}
+
+async function openQrScanner() {
+  setImportMenuOpen(false);
+  qrScannerDialog.showModal();
+  qrScannerStatus.textContent = t("Point your camera at a bridge QR code.");
+  qrScannerStatus.dataset.kind = "";
+  stopQrScanner();
+  const session = qrScanSession;
+  if (!navigator.mediaDevices?.getUserMedia || typeof globalThis.jsQR !== "function") {
+    qrScannerStatus.textContent = t("Camera scanning is not available in this browser.");
+    qrScannerStatus.dataset.kind = "error";
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false,
+    });
+    if (session !== qrScanSession || !qrScannerDialog.open) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    qrCameraStream = stream;
+    qrScannerVideo.srcObject = stream;
+    await qrScannerVideo.play();
+    scanQrFrame(session);
+  } catch {
+    if (session !== qrScanSession) return;
+    qrCameraStream?.getTracks().forEach((track) => track.stop());
+    qrCameraStream = null;
+    qrScannerVideo.srcObject = null;
+    qrScannerStatus.textContent = t("Could not start the camera. Allow camera access and try again.");
+    qrScannerStatus.dataset.kind = "error";
+  }
+}
+
 pasteButton.addEventListener("click", async () => {
   setImportMenuOpen(false);
   pasteButton.disabled = true;
@@ -1135,6 +1223,9 @@ importFileButton.addEventListener("click", () => {
   setImportMenuOpen(false);
   bridgeFileInput.click();
 });
+scanBridgeQrButton.addEventListener("click", openQrScanner);
+closeQrScannerButton.addEventListener("click", () => qrScannerDialog.close());
+qrScannerDialog.addEventListener("close", stopQrScanner);
 document.addEventListener("click", (event) => {
   if (!event.target.closest(".import-menu-wrap")) setImportMenuOpen(false);
 });

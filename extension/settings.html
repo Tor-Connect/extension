@@ -163,6 +163,10 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9 5V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M9 12h6M9 16h4"/></svg>
                   <span><strong data-i18n="Paste from clipboard">Paste from clipboard</strong><small data-i18n="Copied bridge lines, one per line">Copied bridge lines, one per line</small></span>
                 </button>
+                <button id="scanBridgeQr" class="import-menu-item" type="button" role="menuitem">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v3M17 20h4M20 20v1"/></svg>
+                  <span><strong data-i18n="Scan QR code">Scan QR code</strong><small data-i18n="Scan with your camera">Scan with your camera</small></span>
+                </button>
               </div>
             </div>
             <input id="bridgeFileInput" type="file" accept=".txt,.conf,.bridges,text/plain" hidden>
@@ -180,6 +184,14 @@
         <p id="clipboardStatus" class="clipboard-status" role="status" aria-live="polite"></p>
         <div id="bridgeList" class="settings-bridge-list" aria-live="polite"></div>
         </div>
+        <dialog id="qrScannerDialog" class="qr-scanner-dialog" aria-labelledby="qrScannerHeading">
+          <div class="qr-scanner-header">
+            <h2 id="qrScannerHeading" data-i18n="Scan QR code">Scan QR code</h2>
+            <button id="closeQrScanner" class="qr-scanner-close" type="button" data-i18n-aria-label="Close scanner" aria-label="Close scanner">×</button>
+          </div>
+          <video id="qrScannerVideo" class="qr-scanner-video" autoplay muted playsinline></video>
+          <p id="qrScannerStatus" class="qr-scanner-status" role="status" aria-live="polite" data-i18n="Point your camera at a bridge QR code.">Point your camera at a bridge QR code.</p>
+        </dialog>
       </section>
 
       <section id="connection-health" class="settings-section" aria-labelledby="connectionHealthHeading">
@@ -485,6 +497,7 @@
   <script src="i18n-translations.js"></script>
   <script src="i18n.js"></script>
   <script src="theme.js"></script>
+  <script src="vendor/jsQR.js"></script>
   <script src="settings.js"></script>
 </body>
 </html>
