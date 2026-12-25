@@ -219,7 +219,7 @@ const GLOBE_GRID_STEP = 3.5;
 const GLOBE_EARTH_TEXTURES = [
   { longitude: 20, path: "assets/globe-earth-europe.jpg" },
   { longitude: 138, path: "assets/globe-earth-asia.jpg" },
-  { longitude: -52, path: "assets/globe-earth-south-america.jpg" }
+  { longitude: -90, path: "assets/globe-earth-south-america.jpg" }
 ];
 const CONNECTION_REVEAL_FALLBACK_MS = 4000;
 let globeLandMask;
@@ -467,17 +467,17 @@ function renderGlobe(result = {}, visualState = result.state || "disconnected") 
   setGlobeGroupVisible(globeDotsSnowNode, snow);
   GLOBE_SKINS.forEach((skin) => setGlobeGroupVisible(skin, false));
   const orientationCenter = EXIT_COUNTRY_CENTERS[globeOrientationExitCode];
-  const centerLongitude = isOn && orientationCenter
-    ? radians(orientationCenter[1])
-    : radians(20);
   const textureLongitude = orientationCenter?.[1] ?? 20;
-  const earthTexture = GLOBE_EARTH_TEXTURES.reduce((nearest, texture) => {
+  const selectedEarthTexture = GLOBE_EARTH_TEXTURES.reduce((nearest, texture) => {
     const distance = Math.abs(((textureLongitude - texture.longitude + 540) % 360) - 180);
-    return distance < nearest.distance ? { path: texture.path, distance } : nearest;
-  }, { path: GLOBE_EARTH_TEXTURES[0].path, distance: Infinity }).path;
-  if (globeEarthImageNode?.dataset.texture !== earthTexture) {
-    globeEarthImageNode?.setAttribute("href", chrome.runtime.getURL(earthTexture));
-    if (globeEarthImageNode) globeEarthImageNode.dataset.texture = earthTexture;
+    return distance < nearest.distance ? { ...texture, distance } : nearest;
+  }, { ...GLOBE_EARTH_TEXTURES[0], distance: Infinity });
+  const centerLongitude = isOn && orientationCenter
+    ? radians(selectedEarthTexture.longitude)
+    : radians(20);
+  if (globeEarthImageNode?.dataset.texture !== selectedEarthTexture.path) {
+    globeEarthImageNode?.setAttribute("href", chrome.runtime.getURL(selectedEarthTexture.path));
+    if (globeEarthImageNode) globeEarthImageNode.dataset.texture = selectedEarthTexture.path;
   }
   renderGeographicDotMap(globeMapNode, centerLongitude);
   if (!globeLandMask) {
@@ -495,7 +495,7 @@ function renderGlobe(result = {}, visualState = result.state || "disconnected") 
       circle.setAttribute("cx", String(exitX));
       circle.setAttribute("cy", String(exitY));
     });
-    const routeSide = exitX < 160 ? -1 : 1;
+    const routeSide = 1;
     const routePath = `M160 294 C ${160 + routeSide * 158} 292 ${160 + routeSide * 144} ${exitY + 13} ${exitX} ${exitY}`;
     globeRouteDrawNode?.querySelector(".draw")?.setAttribute("d", routePath);
     globePlaneMotionNode?.setAttribute("path", routePath);

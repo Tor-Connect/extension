@@ -3176,7 +3176,7 @@ html[data-theme="light"] body.popup-page #globeEntryOk .entry-node-circle {
 html[data-theme="light"] body.popup-page .globe-entry-cc {
   color: #1B1B26;
 }
-html[data-theme="light"] body.popup-page #globeRouteDraw path,
+html[data-theme="light"] body.popup-page #globeRouteDraw .draw,
 html[data-theme="light"] body.popup-page #globeRouteFlow path {
   stroke: url(#globeConnectedGradient) !important;
 }
