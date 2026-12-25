@@ -1141,6 +1141,12 @@ function stopQrScanner() {
   qrScannerVideo.srcObject = null;
 }
 
+function setQrScannerStatus(key, kind = "") {
+  qrScannerStatus.dataset.i18nKey = key;
+  qrScannerStatus.textContent = t(key);
+  qrScannerStatus.dataset.kind = kind;
+}
+
 function scanQrFrame(session) {
   if (session !== qrScanSession || !qrScannerDialog.open) return;
   if (qrScannerVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && qrScannerVideo.videoWidth) {
@@ -1168,13 +1174,11 @@ function scanQrFrame(session) {
 async function openQrScanner() {
   setImportMenuOpen(false);
   qrScannerDialog.showModal();
-  qrScannerStatus.textContent = t("Point your camera at a bridge QR code.");
-  qrScannerStatus.dataset.kind = "";
+  setQrScannerStatus("Point your camera at a bridge QR code.");
   stopQrScanner();
   const session = qrScanSession;
   if (!navigator.mediaDevices?.getUserMedia || typeof globalThis.jsQR !== "function") {
-    qrScannerStatus.textContent = t("Camera scanning is not available in this browser.");
-    qrScannerStatus.dataset.kind = "error";
+    setQrScannerStatus("Camera scanning is not available in this browser.", "error");
     return;
   }
   try {
@@ -1195,8 +1199,7 @@ async function openQrScanner() {
     qrCameraStream?.getTracks().forEach((track) => track.stop());
     qrCameraStream = null;
     qrScannerVideo.srcObject = null;
-    qrScannerStatus.textContent = t("Could not start the camera. Allow camera access and try again.");
-    qrScannerStatus.dataset.kind = "error";
+    setQrScannerStatus("Could not start the camera. Allow camera access and try again.", "error");
   }
 }
 
