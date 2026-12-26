@@ -209,7 +209,7 @@ html[data-theme="light"] .picker-code-badge { background: var(--pearl-accent-sof
 .settings-bridge-list { display: flex; flex-direction: column; gap: 10px; }
 .settings-bridge-item { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 16px; border: 1px solid var(--pearl-border); border-radius: 16px; background: var(--pearl-surface); }
 .settings-bridge-item[data-connected="true"] { border-color: var(--pearl-accent-border); background: var(--pearl-accent-soft); }
-.settings-bridge-item[data-enabled="false"]:not([data-invalid]) { opacity: .62; }
+.settings-bridge-item[data-enabled="false"]:not([data-invalid]) > :not(.bridge-row-actions) { opacity: .62; }
 .bridge-number { flex: 0 0 20px; color: var(--pearl-muted); font: 13px/1.4 "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
 .bridge-main { display: flex; min-width: 0; flex: 1 1 280px; flex-direction: column; gap: 6px; }
 .bridge-primary { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -865,6 +865,165 @@ html[data-theme="dim"] .community-note svg { stroke: var(--pearl-accent); }
 html[data-theme="dim"] .community-disclaimer { color: var(--pearl-secondary); }
 html[data-theme="dim"] .app-version-badge { color: var(--pearl-secondary); }
 html[data-theme="dim"] .app-version-pill { background: var(--pearl-surface); color: var(--pearl-secondary); }
+
+/* Follow-on-X prompt shown after the first verified connection. */
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt {
+  position: fixed;
+  inset: 0;
+  width: min(560px, calc(100vw - 32px));
+  height: min(640px, calc(100vh - 32px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 1.5px solid var(--pearl-accent);
+  border-radius: 32px;
+  color: var(--pearl-text);
+  background: #111118;
+  box-shadow: 0 0 80px color-mix(in srgb, var(--pearl-accent) 30%, transparent), 0 30px 80px rgb(0 0 0 / 75%);
+  font-family: inherit;
+  text-align: center;
+  animation: settings-follow-x-prompt-pop .45s cubic-bezier(.3, 1.4, .5, 1) both;
+}
+@keyframes settings-follow-x-prompt-pop {
+  from { transform: scale(.85); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt::backdrop { background: rgb(0 0 0 / 72%); }
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt button.settings-follow-x-prompt-close {
+  position: absolute;
+  z-index: 1;
+  top: 18px;
+  right: 18px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #D0D0E0;
+  background: #24243A;
+  font: inherit;
+}
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt button.settings-follow-x-prompt-close svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt button.settings-follow-x-prompt-close:focus-visible {
+  outline: 1.5px solid var(--pearl-accent);
+  outline-offset: 3px;
+}
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt .settings-follow-x-prompt-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt h2 {
+  margin: 12px 40px;
+  color: var(--pearl-text);
+  font-family: inherit;
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.18;
+}
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt p {
+  margin: 0 64px 28px;
+  color: var(--pearl-text);
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 1.5;
+}
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt a.settings-follow-x-prompt-action {
+  display: flex;
+  height: 60px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 48px;
+  padding: 0 16px;
+  border-radius: 30px;
+  color: var(--pearl-on-accent);
+  background: var(--pearl-accent);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  text-decoration: none;
+}
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt a.settings-follow-x-prompt-action svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  fill: currentColor;
+}
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt button.settings-follow-x-prompt-later {
+  display: inline-flex;
+  height: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin: 8px 0 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  color: var(--pearl-secondary);
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+}
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt button.settings-follow-x-prompt-later:hover {
+  color: var(--pearl-text);
+  background: var(--pearl-accent-soft);
+}
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt a.settings-follow-x-prompt-action:focus-visible,
+html[data-theme] body.settings-page dialog.settings-follow-x-prompt button.settings-follow-x-prompt-later:focus-visible {
+  outline: 2px solid var(--pearl-accent);
+  outline-offset: 3px;
+}
+html[data-theme="dark"] body.settings-page dialog.settings-follow-x-prompt { background: #111118; }
+html[data-theme="dim"] body.settings-page dialog.settings-follow-x-prompt { background: var(--pearl-surface); }
+html[data-theme="light"] body.settings-page dialog.settings-follow-x-prompt {
+  background: var(--pearl-surface);
+  box-shadow: 0 0 60px color-mix(in srgb, var(--pearl-accent) 22%, transparent), 0 30px 80px rgb(25 27 38 / 35%);
+}
+html[data-theme="light"] body.settings-page dialog.settings-follow-x-prompt::backdrop { background: rgb(25 27 38 / 58%); }
+html[data-theme="light"] body.settings-page dialog.settings-follow-x-prompt button.settings-follow-x-prompt-close {
+  color: var(--pearl-secondary);
+  background: var(--pearl-accent-soft);
+}
+@media (max-width: 640px) {
+  html[data-theme] body.settings-page dialog.settings-follow-x-prompt {
+    inset: 12px;
+    width: auto;
+    height: auto;
+  }
+  html[data-theme] body.settings-page dialog.settings-follow-x-prompt h2 {
+    margin: 28px 20px 12px;
+    font-size: 28px;
+    line-height: 1.2;
+  }
+  html[data-theme] body.settings-page dialog.settings-follow-x-prompt p {
+    margin: 0 28px 32px;
+    font-size: 15px;
+  }
+  html[data-theme] body.settings-page dialog.settings-follow-x-prompt a.settings-follow-x-prompt-action {
+    height: 56px;
+    margin: 0 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] body.settings-page dialog.settings-follow-x-prompt { animation: none; }
+}
 
 /* Pearl palette shared by the popup and Settings. */
 :root {
