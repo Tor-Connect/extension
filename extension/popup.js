@@ -95,9 +95,11 @@ const dismissFollowXPromptNode = document.querySelector("#dismissFollowXPrompt")
 const notNowFollowXPromptNode = document.querySelector("#notNowFollowXPrompt");
 const followXPromptActionNode = document.querySelector(".follow-x-prompt-action");
 const FOLLOW_X_PROMPT_SEEN_KEY = "torConnectFollowXPromptSeen";
+const FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY = "torConnectFollowXVerifiedConnectionCount";
 let followXPromptStorageChecked = false;
 let followXPromptStoragePending = false;
 let followXPromptSeenWriteRequested = false;
+let followXPromptLastCheckedConnectionId;
 // Bridges sheet
 const bridgesSheetNode = document.querySelector("#bridgesSheet");
 const bridgesBackdropNode = document.querySelector("#bridgesBackdrop");
@@ -1274,7 +1276,7 @@ function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayStat
   if (connected && !pending && !siteCheckFailed) {
     siteCheckFailoverTriedPositions.clear();
     siteCheckFailoverBridgeSignature = bridgeEntries().join("\n");
-    maybeShowFollowXPrompt();
+    maybeShowFollowXPrompt(result.connectedAt);
   }
   const checkSummary = failoverAwaitingCheck
     ? t(preferences.mode === "snowflake"
@@ -1384,11 +1386,13 @@ function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayStat
     && !siteCheckFailoverInProgress && !siteCheckFailoverAwaitingCheck) closeSiteCheck();
 }
 
-function maybeShowFollowXPrompt() {
+function maybeShowFollowXPrompt(connectionId) {
   if (isTabView || followXPromptNode.open || followXPromptStorageChecked || followXPromptStoragePending
+    || !connectionId || connectionId === followXPromptLastCheckedConnectionId
     || !siteCheckSheetNode.hidden || !liveStatsNode.hidden || !bridgesSheetNode.hidden || !permissionErrorSheetNode.hidden) return;
+  followXPromptLastCheckedConnectionId = connectionId;
   followXPromptStoragePending = true;
-  chrome.storage.local.get(FOLLOW_X_PROMPT_SEEN_KEY, (stored) => {
+  chrome.storage.local.get([FOLLOW_X_PROMPT_SEEN_KEY, FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY], (stored) => {
     followXPromptStoragePending = false;
     if (chrome.runtime.lastError) {
       followXPromptStorageChecked = true;
@@ -1398,6 +1402,7 @@ function maybeShowFollowXPrompt() {
       followXPromptStorageChecked = true;
       return;
     }
+    if (Number(stored?.[FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY]) < 2) return;
     if (isTabView || followXPromptNode.open || !siteCheckSheetNode.hidden || !liveStatsNode.hidden
       || !bridgesSheetNode.hidden || !permissionErrorSheetNode.hidden) return;
     followXPromptStorageChecked = true;

@@ -100,9 +100,11 @@ const ACTIVE_SETTINGS_SECTION_KEY = "torConnectSettingsActiveSection";
 const SHOW_ALL_SETTINGS_SECTIONS_KEY = "torConnectSettingsShowAllSections";
 const BRIDGE_SUCCESS_HISTORY_KEY = "torConnectBridgeSuccessHistory";
 const FOLLOW_X_PROMPT_SEEN_KEY = "torConnectFollowXPromptSeen";
+const FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY = "torConnectFollowXVerifiedConnectionCount";
 let followXPromptStorageChecked = false;
 let followXPromptStoragePending = false;
 let followXPromptSeenWriteRequested = false;
+let followXPromptLastCheckedConnectionId;
 let showAllSettingsSections = sessionStorage.getItem(SHOW_ALL_SETTINGS_SECTIONS_KEY) !== "false";
 let bridgeSuccessHistory = {};
 
@@ -1001,14 +1003,16 @@ function updateConnectionHealthStatus(result) {
     siteCheckCompletedAt = 0;
   }
   renderConnectionHealthStatus();
-  if (isConnected && siteCheckState === "passed") maybeShowSettingsFollowXPrompt();
+  if (isConnected && siteCheckState === "passed") maybeShowSettingsFollowXPrompt(result.connectedAt);
 }
 
-function maybeShowSettingsFollowXPrompt() {
+function maybeShowSettingsFollowXPrompt(connectionId) {
   if (settingsFollowXPromptNode.open || followXPromptStorageChecked || followXPromptStoragePending
-    || qrScannerDialog.open || !isConnected || siteCheckState !== "passed") return;
+    || qrScannerDialog.open || !isConnected || siteCheckState !== "passed" || !connectionId
+    || connectionId === followXPromptLastCheckedConnectionId) return;
+  followXPromptLastCheckedConnectionId = connectionId;
   followXPromptStoragePending = true;
-  chrome.storage.local.get(FOLLOW_X_PROMPT_SEEN_KEY, (stored) => {
+  chrome.storage.local.get([FOLLOW_X_PROMPT_SEEN_KEY, FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY], (stored) => {
     followXPromptStoragePending = false;
     if (chrome.runtime.lastError) {
       followXPromptStorageChecked = true;
@@ -1018,6 +1022,7 @@ function maybeShowSettingsFollowXPrompt() {
       followXPromptStorageChecked = true;
       return;
     }
+    if (Number(stored?.[FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY]) < 2) return;
     if (settingsFollowXPromptNode.open || qrScannerDialog.open || !isConnected || siteCheckState !== "passed") return;
     followXPromptStorageChecked = true;
     settingsFollowXPromptNode.showModal();

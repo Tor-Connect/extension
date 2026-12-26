@@ -35,7 +35,10 @@ const DEFAULT_SITE_CHECK_INTERVAL_MINUTES = 5;
 let connectivityCheckRecheckIntervalMs = DEFAULT_SITE_CHECK_INTERVAL_MINUTES * 60_000;
 const BRIDGE_SUCCESS_HISTORY_KEY = "torConnectBridgeSuccessHistory";
 const BRIDGE_SUCCESS_HISTORY_LIMIT = 30;
+const FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY = "torConnectFollowXVerifiedConnectionCount";
+const FOLLOW_X_PROMPT_LAST_CONNECTION_KEY = "torConnectFollowXLastVerifiedConnection";
 let bridgeSuccessWriteQueue = Promise.resolve();
+let followXConnectionCountWriteQueue = Promise.resolve();
 let bridgeAttemptStorageQueue = Promise.resolve();
 let bridgeConnectionAttemptSequence = 0;
 let bridgeAttemptRevision = 0;
@@ -227,6 +230,23 @@ async function checkSitesReachability() {
   return Promise.all(CONNECTIVITY_SITES.map(checkSiteReachability));
 }
 
+function recordFollowXVerifiedConnection(connectionId) {
+  if (!connectionId || connectionId === "connected") return Promise.resolve(false);
+  followXConnectionCountWriteQueue = followXConnectionCountWriteQueue.catch(() => {}).then(() => new Promise((resolve) => {
+    chrome.storage.local.get([FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY, FOLLOW_X_PROMPT_LAST_CONNECTION_KEY], (stored) => {
+      if (chrome.runtime.lastError) { resolve(false); return; }
+      if (stored?.[FOLLOW_X_PROMPT_LAST_CONNECTION_KEY] === connectionId) { resolve(true); return; }
+      const currentCount = Number(stored?.[FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY]);
+      const nextCount = (Number.isSafeInteger(currentCount) && currentCount > 0 ? currentCount : 0) + 1;
+      chrome.storage.local.set({
+        [FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY]: nextCount,
+        [FOLLOW_X_PROMPT_LAST_CONNECTION_KEY]: connectionId
+      }, () => resolve(!chrome.runtime.lastError));
+    });
+  }));
+  return followXConnectionCountWriteQueue;
+}
+
 function checkConnectivityAfterConnect(result, generation, { force = false } = {}) {
   if (generation !== connectivityGeneration || !result?.ok || result.state !== "connected") return;
   if (result.bridgeActivity === "trying") return;
@@ -251,8 +271,10 @@ function checkConnectivityAfterConnect(result, generation, { force = false } = {
         ? connectivityCheckRecheckIntervalMs
         : CONNECTIVITY_CHECK_RETRY_DELAY_MS);
       connectivityCheckPromise = undefined;
+      const connectionVerified = siteResults.every((site) => site.state === "passed");
+      if (connectionVerified && result.connectedAt) await recordFollowXVerifiedConnection(String(connectionId));
       if (result.connectedAt) {
-        const recorded = await appendBridgeOutcome(result, `connected:${connectionId}`, siteResults.every((site) => site.state === "passed"));
+        const recorded = await appendBridgeOutcome(result, `connected:${connectionId}`, connectionVerified);
         if (recorded && bridgeConnectionAttemptId) await clearBridgeConnectionAttempt(bridgeConnectionAttemptId);
       }
       if (generation !== connectivityGeneration || connectivityCheckConnectionId !== connectionId
