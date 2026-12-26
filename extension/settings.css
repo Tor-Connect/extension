@@ -209,7 +209,7 @@ html[data-theme="light"] .picker-code-badge { background: var(--pearl-accent-sof
 .settings-bridge-list { display: flex; flex-direction: column; gap: 10px; }
 .settings-bridge-item { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 16px; border: 1px solid var(--pearl-border); border-radius: 16px; background: var(--pearl-surface); }
 .settings-bridge-item[data-connected="true"] { border-color: var(--pearl-accent-border); background: var(--pearl-accent-soft); }
-.settings-bridge-item[data-enabled="false"]:not([data-invalid]) { opacity: .62; }
+.settings-bridge-item[data-enabled="false"]:not([data-invalid]) > :not(.bridge-row-actions) { opacity: .62; }
 .bridge-number { flex: 0 0 20px; color: var(--pearl-muted); font: 13px/1.4 "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
 .bridge-main { display: flex; min-width: 0; flex: 1 1 280px; flex-direction: column; gap: 6px; }
 .bridge-primary { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px; }
