@@ -1010,7 +1010,6 @@ function maybeShowSettingsFollowXPrompt(connectionId) {
   if (settingsFollowXPromptNode.open || followXPromptStorageChecked || followXPromptStoragePending
     || qrScannerDialog.open || !isConnected || siteCheckState !== "passed" || !connectionId
     || connectionId === followXPromptLastCheckedConnectionId) return;
-  followXPromptLastCheckedConnectionId = connectionId;
   followXPromptStoragePending = true;
   chrome.storage.local.get([FOLLOW_X_PROMPT_SEEN_KEY, FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY], (stored) => {
     followXPromptStoragePending = false;
@@ -1022,9 +1021,12 @@ function maybeShowSettingsFollowXPrompt(connectionId) {
       followXPromptStorageChecked = true;
       return;
     }
-    if (Number(stored?.[FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY]) < 2) return;
+    const connectionCount = Number(stored?.[FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY]);
+    if (!Number.isSafeInteger(connectionCount) || connectionCount < 2) return;
     if (settingsFollowXPromptNode.open || qrScannerDialog.open || !isConnected || siteCheckState !== "passed") return;
     followXPromptStorageChecked = true;
+    followXPromptLastCheckedConnectionId = connectionId;
+    markSettingsFollowXPromptSeen();
     settingsFollowXPromptNode.showModal();
   });
 }

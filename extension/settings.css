@@ -876,7 +876,8 @@ html[data-theme] body.settings-page dialog.settings-follow-x-prompt {
   max-height: none;
   margin: auto;
   padding: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   border: 1.5px solid var(--pearl-accent);
   border-radius: 32px;
   color: var(--pearl-text);
@@ -937,7 +938,7 @@ html[data-theme] body.settings-page dialog.settings-follow-x-prompt h2 {
 }
 html[data-theme] body.settings-page dialog.settings-follow-x-prompt p {
   margin: 0 64px 28px;
-  color: #C3C3D4;
+  color: var(--pearl-text);
   font-family: inherit;
   font-size: 17px;
   line-height: 1.5;

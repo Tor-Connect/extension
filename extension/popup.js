@@ -1390,7 +1390,6 @@ function maybeShowFollowXPrompt(connectionId) {
   if (isTabView || followXPromptNode.open || followXPromptStorageChecked || followXPromptStoragePending
     || !connectionId || connectionId === followXPromptLastCheckedConnectionId
     || !siteCheckSheetNode.hidden || !liveStatsNode.hidden || !bridgesSheetNode.hidden || !permissionErrorSheetNode.hidden) return;
-  followXPromptLastCheckedConnectionId = connectionId;
   followXPromptStoragePending = true;
   chrome.storage.local.get([FOLLOW_X_PROMPT_SEEN_KEY, FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY], (stored) => {
     followXPromptStoragePending = false;
@@ -1402,10 +1401,13 @@ function maybeShowFollowXPrompt(connectionId) {
       followXPromptStorageChecked = true;
       return;
     }
-    if (Number(stored?.[FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY]) < 2) return;
+    const connectionCount = Number(stored?.[FOLLOW_X_PROMPT_CONNECTION_COUNT_KEY]);
+    if (!Number.isSafeInteger(connectionCount) || connectionCount < 2) return;
     if (isTabView || followXPromptNode.open || !siteCheckSheetNode.hidden || !liveStatsNode.hidden
       || !bridgesSheetNode.hidden || !permissionErrorSheetNode.hidden) return;
     followXPromptStorageChecked = true;
+    followXPromptLastCheckedConnectionId = connectionId;
+    markFollowXPromptSeen();
     followXPromptNode.showModal();
   });
 }

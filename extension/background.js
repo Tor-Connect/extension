@@ -272,7 +272,7 @@ function checkConnectivityAfterConnect(result, generation, { force = false } = {
         : CONNECTIVITY_CHECK_RETRY_DELAY_MS);
       connectivityCheckPromise = undefined;
       const connectionVerified = siteResults.every((site) => site.state === "passed");
-      if (connectionVerified && result.connectedAt) await recordFollowXVerifiedConnection(String(connectionId));
+      if (connectionVerified && result.connectedAt) recordFollowXVerifiedConnection(String(connectionId));
       if (result.connectedAt) {
         const recorded = await appendBridgeOutcome(result, `connected:${connectionId}`, connectionVerified);
         if (recorded && bridgeConnectionAttemptId) await clearBridgeConnectionAttempt(bridgeConnectionAttemptId);
