@@ -90,6 +90,14 @@ const siteCheckFailoverProgressNode = document.querySelector("#siteCheckFailover
 const siteCheckFailoverProgressTextNode = document.querySelector("#siteCheckFailoverProgressText");
 const retestCountdownNode = document.querySelector("#retestCountdown");
 const nextRouteNode = document.querySelector("#nextRoute");
+const followXPromptNode = document.querySelector("#followXPrompt");
+const dismissFollowXPromptNode = document.querySelector("#dismissFollowXPrompt");
+const notNowFollowXPromptNode = document.querySelector("#notNowFollowXPrompt");
+const followXPromptActionNode = document.querySelector(".follow-x-prompt-action");
+const FOLLOW_X_PROMPT_SEEN_KEY = "torConnectFollowXPromptSeen";
+let followXPromptStorageChecked = false;
+let followXPromptStoragePending = false;
+let followXPromptSeenWriteRequested = false;
 // Bridges sheet
 const bridgesSheetNode = document.querySelector("#bridgesSheet");
 const bridgesBackdropNode = document.querySelector("#bridgesBackdrop");
@@ -1266,6 +1274,7 @@ function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayStat
   if (connected && !pending && !siteCheckFailed) {
     siteCheckFailoverTriedPositions.clear();
     siteCheckFailoverBridgeSignature = bridgeEntries().join("\n");
+    maybeShowFollowXPrompt();
   }
   const checkSummary = failoverAwaitingCheck
     ? t(preferences.mode === "snowflake"
@@ -1375,6 +1384,33 @@ function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayStat
     && !siteCheckFailoverInProgress && !siteCheckFailoverAwaitingCheck) closeSiteCheck();
 }
 
+function maybeShowFollowXPrompt() {
+  if (isTabView || followXPromptNode.open || followXPromptStorageChecked || followXPromptStoragePending
+    || !siteCheckSheetNode.hidden || !liveStatsNode.hidden || !bridgesSheetNode.hidden || !permissionErrorSheetNode.hidden) return;
+  followXPromptStoragePending = true;
+  chrome.storage.local.get(FOLLOW_X_PROMPT_SEEN_KEY, (stored) => {
+    followXPromptStoragePending = false;
+    if (chrome.runtime.lastError) {
+      followXPromptStorageChecked = true;
+      return;
+    }
+    if (stored?.[FOLLOW_X_PROMPT_SEEN_KEY]) {
+      followXPromptStorageChecked = true;
+      return;
+    }
+    if (isTabView || followXPromptNode.open || !siteCheckSheetNode.hidden || !liveStatsNode.hidden
+      || !bridgesSheetNode.hidden || !permissionErrorSheetNode.hidden) return;
+    followXPromptStorageChecked = true;
+    followXPromptNode.showModal();
+  });
+}
+
+function markFollowXPromptSeen() {
+  if (followXPromptSeenWriteRequested) return;
+  followXPromptSeenWriteRequested = true;
+  chrome.storage.local.set({ [FOLLOW_X_PROMPT_SEEN_KEY]: true });
+}
+
 function renderSiteCheckCountdown(result = currentResult, isSettled = false) {
   const nextCheckAt = Number(result.connectivityCheckNextAt);
   const secondsRemaining = Math.ceil((nextCheckAt - Date.now()) / 1000);
@@ -1401,6 +1437,17 @@ window.setInterval(() => {
 const query = new URLSearchParams(location.search);
 const isTabView = query.get("view") === "tab";
 if (isTabView) document.documentElement.dataset.layout = "tab";
+
+dismissFollowXPromptNode.addEventListener("click", () => {
+  markFollowXPromptSeen();
+  followXPromptNode.close();
+});
+notNowFollowXPromptNode.addEventListener("click", () => {
+  markFollowXPromptSeen();
+  followXPromptNode.close();
+});
+followXPromptActionNode.addEventListener("click", markFollowXPromptSeen);
+followXPromptNode.addEventListener("cancel", markFollowXPromptSeen);
 
 openSettingsButton.addEventListener("click", () => chrome.runtime.openOptionsPage());
 addBridgesButton.addEventListener("click", () => chrome.runtime.openOptionsPage());

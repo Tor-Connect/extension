@@ -477,6 +477,32 @@
       </section>
 
     </section><!-- end #routeCard -->
+
+    <dialog id="followXPrompt" class="follow-x-prompt" aria-labelledby="followXPromptTitle" aria-describedby="followXPromptMessage">
+      <button id="dismissFollowXPrompt" class="follow-x-prompt-close" type="button" data-i18n-aria-label="Not now" aria-label="Not now">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <svg class="follow-x-prompt-art" viewBox="0 0 560 320" aria-hidden="true">
+        <defs>
+          <radialGradient id="followXPromptGlobe" cx=".35" cy=".3" r=".8">
+            <stop stop-color="#4E8FD0"/><stop offset=".6" stop-color="#183A70"/><stop offset="1" stop-color="#06122B"/>
+          </radialGradient>
+        </defs>
+        <circle cx="280" cy="170" r="112" fill="none" stroke="#6CC2FF" stroke-opacity=".25" stroke-width="12"/>
+        <circle cx="280" cy="170" r="104" fill="url(#followXPromptGlobe)"/>
+        <path d="M60 290C110 120.6 300 25.7 450 90" fill="none" stroke="#C2A9FF" stroke-width="3" stroke-dasharray="6 8"/>
+        <circle cx="60" cy="290" r="7" fill="#F4F4F7"/><circle cx="142" cy="156" r="6" fill="#8FE9FF"/>
+        <circle cx="265" cy="83" r="6" fill="#A9B2FF"/><circle cx="450" cy="90" r="34" fill="#F4F4F7"/>
+        <g transform="translate(438 78)" fill="#09090B"><path d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.5z"/></g>
+      </svg>
+      <h2 id="followXPromptTitle" data-i18n="Stay in the loop with Tor Connect">Stay in the loop with Tor Connect</h2>
+      <p id="followXPromptMessage" data-i18n="Follow @tor_Connect on X for updates, fixes, and new releases.">Follow @tor_Connect on X for updates, fixes, and new releases.</p>
+      <a class="follow-x-prompt-action" href="https://x.com/tor_Connect" target="_blank" rel="noopener noreferrer" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.5z"/></svg>
+        <span data-i18n="Follow on X">Follow on X</span>
+      </a>
+      <button id="notNowFollowXPrompt" class="follow-x-prompt-later" type="button" data-i18n>Not now</button>
+    </dialog>
   </main>
   <script src="platform-ui.js"></script>
   <script src="i18n-translations.js"></script>

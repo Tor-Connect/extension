@@ -47,6 +47,10 @@ const siteCheckIntervalUnit = document.querySelector("#siteCheckIntervalUnit");
 const siteCheckStatusNode = document.querySelector("#siteCheckStatus");
 const siteCheckStatusTextNode = document.querySelector("#siteCheckStatusText");
 const checkSitesNowButton = document.querySelector("#checkSitesNow");
+const settingsFollowXPromptNode = document.querySelector("#settingsFollowXPrompt");
+const dismissSettingsFollowXPromptNode = document.querySelector("#dismissSettingsFollowXPrompt");
+const notNowSettingsFollowXPromptNode = document.querySelector("#notNowSettingsFollowXPrompt");
+const settingsFollowXPromptActionNode = document.querySelector(".settings-follow-x-prompt-action");
 const autoBridgeFailoverNavBadge = document.querySelector("#autoBridgeFailoverNavBadge");
 const protectionNavBadge = document.querySelector("#protectionNavBadge");
 const changeBanner = document.querySelector("#changeBanner");
@@ -95,6 +99,10 @@ const MAX_ENABLED_BRIDGES = 20;
 const ACTIVE_SETTINGS_SECTION_KEY = "torConnectSettingsActiveSection";
 const SHOW_ALL_SETTINGS_SECTIONS_KEY = "torConnectSettingsShowAllSections";
 const BRIDGE_SUCCESS_HISTORY_KEY = "torConnectBridgeSuccessHistory";
+const FOLLOW_X_PROMPT_SEEN_KEY = "torConnectFollowXPromptSeen";
+let followXPromptStorageChecked = false;
+let followXPromptStoragePending = false;
+let followXPromptSeenWriteRequested = false;
 let showAllSettingsSections = sessionStorage.getItem(SHOW_ALL_SETTINGS_SECTIONS_KEY) !== "false";
 let bridgeSuccessHistory = {};
 
@@ -993,6 +1001,33 @@ function updateConnectionHealthStatus(result) {
     siteCheckCompletedAt = 0;
   }
   renderConnectionHealthStatus();
+  if (isConnected && siteCheckState === "passed") maybeShowSettingsFollowXPrompt();
+}
+
+function maybeShowSettingsFollowXPrompt() {
+  if (settingsFollowXPromptNode.open || followXPromptStorageChecked || followXPromptStoragePending
+    || qrScannerDialog.open || !isConnected || siteCheckState !== "passed") return;
+  followXPromptStoragePending = true;
+  chrome.storage.local.get(FOLLOW_X_PROMPT_SEEN_KEY, (stored) => {
+    followXPromptStoragePending = false;
+    if (chrome.runtime.lastError) {
+      followXPromptStorageChecked = true;
+      return;
+    }
+    if (stored?.[FOLLOW_X_PROMPT_SEEN_KEY]) {
+      followXPromptStorageChecked = true;
+      return;
+    }
+    if (settingsFollowXPromptNode.open || qrScannerDialog.open || !isConnected || siteCheckState !== "passed") return;
+    followXPromptStorageChecked = true;
+    settingsFollowXPromptNode.showModal();
+  });
+}
+
+function markSettingsFollowXPromptSeen() {
+  if (followXPromptSeenWriteRequested) return;
+  followXPromptSeenWriteRequested = true;
+  chrome.storage.local.set({ [FOLLOW_X_PROMPT_SEEN_KEY]: true });
 }
 
 function changeSiteCheckInterval(delta) {
@@ -1229,6 +1264,17 @@ importFileButton.addEventListener("click", () => {
 scanBridgeQrButton.addEventListener("click", openQrScanner);
 closeQrScannerButton.addEventListener("click", () => qrScannerDialog.close());
 qrScannerDialog.addEventListener("close", stopQrScanner);
+
+dismissSettingsFollowXPromptNode.addEventListener("click", () => {
+  markSettingsFollowXPromptSeen();
+  settingsFollowXPromptNode.close();
+});
+notNowSettingsFollowXPromptNode.addEventListener("click", () => {
+  markSettingsFollowXPromptSeen();
+  settingsFollowXPromptNode.close();
+});
+settingsFollowXPromptActionNode.addEventListener("click", markSettingsFollowXPromptSeen);
+settingsFollowXPromptNode.addEventListener("cancel", markSettingsFollowXPromptSeen);
 document.addEventListener("click", (event) => {
   if (!event.target.closest(".import-menu-wrap")) setImportMenuOpen(false);
 });
