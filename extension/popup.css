@@ -589,6 +589,26 @@ body.popup-page .setup-link { margin: 4px 0 0; font-size: 11px; }
 html[data-layout="tab"] body.popup-page { width: auto; min-width: 320px; height: auto; min-height: 100vh; }
 html[data-layout="tab"] body.popup-page .popup-main { width: 100%; max-width: 520px; height: auto; min-height: 100vh; margin: 0 auto; padding: 24px 32px; }
 html[data-layout="tab"] body.popup-page .popup-main { overflow: visible; }
+html[data-layout="tab"] body.popup-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  background: #25252E;
+}
+html[data-layout="tab"] body.popup-page .popup-main {
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  height: min(760px, calc(100vh - 192px));
+  min-height: min(560px, calc(100vh - 192px));
+  margin: 96px auto;
+  padding: 16px 32px 20px;
+  border: 1px solid #32323C;
+  border-radius: 28px;
+  background: var(--pearl-page);
+}
+html[data-theme="dim"][data-layout="tab"] body.popup-page { background: #353541; }
+html[data-theme="light"][data-layout="tab"] body.popup-page { background: #E1E2EA; }
 html[data-layout="tab"] body.popup-page .orbit-stage { width: 320px; }
 html[data-theme="dark"] body.popup-page { color: var(--pearl-text); background: var(--pearl-page); }
 html[data-theme="dark"] body.popup-page .app-icon { color: var(--pearl-accent); }
@@ -3419,4 +3439,21 @@ html[data-theme="light"] body.popup-page dialog.follow-x-prompt button.follow-x-
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-theme] body.popup-page dialog.follow-x-prompt { animation: none; }
+}
+
+/* In full-screen mode, sheets should rise from the extension panel itself. */
+html[data-layout="tab"] body.popup-page .live-stats,
+html[data-layout="tab"] body.popup-page .site-check-sheet,
+html[data-layout="tab"] body.popup-page .bridges-sheet {
+  position: fixed;
+  right: auto;
+  bottom: max(96px, calc((100vh - 760px) / 2));
+  left: 50%;
+  width: min(360px, calc(100vw - 32px));
+  transform: translateX(-50%) translateY(100%);
+}
+html[data-layout="tab"] body.popup-page .live-stats.is-open,
+html[data-layout="tab"] body.popup-page .site-check-sheet.is-open,
+html[data-layout="tab"] body.popup-page .bridges-sheet.is-open {
+  transform: translateX(-50%) translateY(0);
 }
