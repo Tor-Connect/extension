@@ -1320,7 +1320,6 @@ function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayStat
     || connectionRetrying
     || siteCheckFailed
     || failoverAwaitingCheck;
-  connectedDurationNode.hidden = true;
   siteCheckBadgeNode.setAttribute("aria-label", t("Review site check: {summary}", { summary: checkSummary }));
   siteCheckSummaryNode.setAttribute("aria-label", t("Review site check: {summary}", { summary: checkSummary }));
   siteCheckBadgeNode.innerHTML = pending
@@ -2046,7 +2045,6 @@ function renderRoute(result = {}, visualState = connectionRevealPending && resul
     || ["trying", "failed", "closed"].includes(result.bridgeActivity)
     || siteCheckFailed
     || siteCheckFailoverAwaitingCheck;
-  connectedDurationNode.hidden = true;
   copyBridgeButton.hidden = true;
   routeBridgeLine = "";
   const prevDetail = routeDetailNode.textContent;
