@@ -2013,6 +2013,7 @@ function renderErrorDetails(result) {
 const ICON_LOOP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg>';
 const ICON_SNOWFLAKE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M9.5 4.8 12 7l2.5-2.2M9.5 19.2 12 17l2.5 2.2"/></svg>';
 const ICON_SPINNER = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="28 60"/></svg>';
+const ICON_SIGNAL_BARS = '<i class="bottom-card-signal-bar" style="--bar-height:8px"></i><i class="bottom-card-signal-bar" style="--bar-height:15px;--bar-delay:.2s"></i><i class="bottom-card-signal-bar" style="--bar-height:22px;--bar-delay:.4s"></i>';
 
 function renderRoute(result = {}, visualState = connectionRevealPending && result?.state === "connected" ? "starting" : result.state) {
   renderGlobe(result, visualState);
@@ -2118,9 +2119,9 @@ function renderRoute(result = {}, visualState = connectionRevealPending && resul
     idleSub = t("Tries your {n} bridges", { n: enabledCount });
   }
 
-  const iconKey = iconSvg === ICON_SPINNER ? "spinner" : iconSvg === ICON_SNOWFLAKE ? "snowflake" : "loop";
+  const iconKey = isStarting ? "signal-bars" : iconSvg === ICON_SPINNER ? "spinner" : iconSvg === ICON_SNOWFLAKE ? "snowflake" : "loop";
   if (idleCardIconNode.dataset.iconKey !== iconKey) {
-    idleCardIconNode.innerHTML = iconSvg;
+    idleCardIconNode.innerHTML = iconKey === "signal-bars" ? ICON_SIGNAL_BARS : iconSvg;
     idleCardIconNode.dataset.iconKey = iconKey;
   }
   if (idleCardTitleNode.textContent !== idleTitle) {

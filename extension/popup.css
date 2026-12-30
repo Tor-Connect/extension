@@ -2027,6 +2027,29 @@ body.popup-page .orbit-card[data-state="starting"] .bottom-card-icon {
 body.popup-page .orbit-card[data-state="starting"] .bottom-card-icon svg {
   animation: globe-spin 1s linear infinite;
 }
+body.popup-page .orbit-card[data-state="starting"] .bottom-card-icon[data-icon-key="signal-bars"] {
+  width: 44px;
+  height: 44px;
+  gap: 4px;
+  align-items: flex-end;
+  padding: 0 0 13px;
+  border: 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pearl-accent) 10%, var(--pearl-surface));
+}
+body.popup-page .bottom-card-icon .bottom-card-signal-bar {
+  display: block;
+  width: 5px;
+  height: var(--bar-height);
+  border-radius: 3px;
+  background: var(--pearl-accent);
+  animation: bottom-card-signal-pulse 1.2s ease-in-out infinite;
+  animation-delay: var(--bar-delay, 0s);
+}
+@keyframes bottom-card-signal-pulse {
+  0%, 100% { opacity: .25; }
+  50% { opacity: 1; }
+}
 
 body.popup-page .bottom-card-text {
   flex: 1;
@@ -2386,6 +2409,10 @@ html[data-theme="light"] body.popup-page .orbit-card[data-state="starting"] .bot
   color: var(--pearl-accent);
   background: var(--pearl-accent-soft);
 }
+html[data-theme="light"] body.popup-page .orbit-card[data-state="starting"] .bottom-card-icon[data-icon-key="signal-bars"] {
+  border: 0;
+  background: color-mix(in srgb, var(--pearl-accent) 10%, #ffffff);
+}
 html[data-theme="light"] body.popup-page .bottom-card-title { color: var(--pearl-text); }
 html[data-theme="light"] body.popup-page .bottom-card-sub { color: var(--pearl-secondary); }
 html[data-theme="light"] body.popup-page .bottom-card-action { color: var(--pearl-muted); }
@@ -2421,6 +2448,7 @@ html[data-theme="dim"] body.popup-page .globe-ring { stroke: var(--pearl-surface
 html[data-theme="dim"] body.popup-page .bottom-card { border-color: var(--pearl-border); background: var(--pearl-surface); }
 html[data-theme="dim"] body.popup-page .bottom-card-icon { border-color: var(--pearl-border); color: var(--pearl-muted); background: var(--pearl-surface); }
 html[data-theme="dim"] body.popup-page .orbit-card[data-state="starting"] .bottom-card-icon { border-color: var(--pearl-accent-border); color: var(--pearl-accent); background: var(--pearl-surface); }
+html[data-theme="dim"] body.popup-page .orbit-card[data-state="starting"] .bottom-card-icon[data-icon-key="signal-bars"] { border: 0; background: color-mix(in srgb, var(--pearl-accent) 10%, var(--pearl-surface)); }
 html[data-theme="dim"] body.popup-page .bottom-card-title { color: var(--pearl-text); }
 html[data-theme="dim"] body.popup-page .bottom-card-sub { color: var(--pearl-secondary); }
 html[data-theme="dim"] body.popup-page .bottom-card-action { color: var(--pearl-muted); }
@@ -2582,6 +2610,7 @@ body.popup-page .globe-svg .pop {
 
 /* ── Reduced motion ──────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
+  body.popup-page .bottom-card-icon .bottom-card-signal-bar { animation: none; opacity: 1; }
   body.popup-page .globe-route { animation: none !important; }
   body.popup-page #globeRouteFlow path { animation: none !important; }
   body.popup-page #globeRouteFlow circle { display: none !important; }
