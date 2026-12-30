@@ -172,6 +172,7 @@ module.exports = {
       "Checking sites…": "Verificando sites…",
       "Checking your connection": "Verificando sua conexão",
       "Connection verified": "Conexão verificada",
+      "Verified": "Verificado",
       "Connected · some sites may be limited": "Conectado · alguns sites podem ter limitações",
       "Connected, but sites aren't loading": "Conectado, mas os sites não estão carregando",
       "Checking Tor connection…": "Verificando conexão com o Tor…",

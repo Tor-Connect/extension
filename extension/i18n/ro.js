@@ -172,6 +172,7 @@ module.exports = {
       "Checking sites…": "Se verifică site-urile…",
       "Checking your connection": "Se verifică conexiunea",
       "Connection verified": "Conexiune verificată",
+      "Verified": "Verificat",
       "Connected · some sites may be limited": "Conectat · unele site-uri pot avea acces limitat",
       "Connected, but sites aren't loading": "Conectat, dar site-urile nu se încarcă",
       "Checking Tor connection…": "Se verifică conexiunea Tor…",

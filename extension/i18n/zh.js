@@ -172,6 +172,7 @@ module.exports = {
       "Checking sites…": "正在检查网站…",
       "Checking your connection": "正在检查您的连接",
       "Connection verified": "连接已验证",
+      "Verified": "已验证",
       "Connected · some sites may be limited": "已连接 · 部分网站可能受限",
       "Connected, but sites aren't loading": "已连接，但网站无法加载",
       "Checking Tor connection…": "正在检查 Tor 连接…",

@@ -157,6 +157,8 @@ let bridgeAttemptStoragePending = false;
 let bridgeAttemptTimerInterval;
 let connectedDurationStartedAt = 0;
 let connectedDurationInterval;
+let currentExitCountry = "";
+let showConnectedDurationInExitLabel = false;
 let routeBridgeLine = "";
 let lastShownPosition = -1;
 let lastShownBridgeIdentity = "";
@@ -590,8 +592,14 @@ function renderGlobe(result = {}, visualState = result.state || "disconnected") 
     const country = exitCC
       ? (new Intl.DisplayNames([globalThis.torI18n?.language || navigator.language || "en"], { type: "region" }).of(exitCC) || exitCC)
       : "";
-    globeExitLabelNode.textContent = country;
+    currentExitCountry = country;
+    showConnectedDurationInExitLabel = visualState === "connected"
+      && result.state === "connected"
+      && result.connectivityCheck === "passed"
+      && !["trying", "failed", "closed"].includes(result.bridgeActivity)
+      && !siteCheckFailoverAwaitingCheck;
     globeExitLabelNode.hidden = !(showExitMarker && !!country);
+    paintExitLabel();
   }
   if (reduceRouteMotion && connectionRevealPending && globeExitLabelNode && !globeExitLabelNode.hidden && !connectionRevealTimer) {
     connectionRevealTimer = setTimeout(() => {
@@ -1330,6 +1338,8 @@ function renderSiteCheck(result = {}, { dispatchAutoFailover = true, displayStat
     siteCheckSummaryNode.innerHTML = `${checkSummary}<span class="checking-dots" aria-hidden="true"></span>`;
   } else if (siteCheckFailed) {
     siteCheckSummaryNode.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 3 20h18L12 4z"/><path d="M12 10v4m0 3.2v.1"/></svg>${checkSummary}<svg class="site-check-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>`;
+  } else if (result.connectivityCheck === "passed") {
+    siteCheckSummaryNode.innerHTML = `<svg class="site-check-verified-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>${t("Verified")}</span><svg class="site-check-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>`;
   } else {
     siteCheckSummaryNode.textContent = checkSummary;
   }
@@ -1478,9 +1488,8 @@ function setStatus(text, kind = "", detail = "") {
       statusNode.dataset.kind = kind;
       statusDetailNode.textContent = detail;
       statusDetailNode.hidden = !detail;
-      metaSeparatorNode.hidden = siteCheckSummaryNode.hidden
-        ? !detail || (bridgeAttemptTimerNode.hidden && connectedDurationNode.hidden)
-        : connectedDurationNode.hidden;
+      metaSeparatorNode.hidden = bridgeAttemptTimerNode.hidden
+        || (statusDetailNode.hidden && siteCheckSummaryNode.hidden);
       statusNode.style.transition = "";
       statusDetailNode.style.transition = "";
       requestAnimationFrame(() => {
@@ -1492,9 +1501,8 @@ function setStatus(text, kind = "", detail = "") {
     lastStatusDetail = detail;
     statusDetailNode.textContent = detail;
     statusDetailNode.hidden = !detail;
-    metaSeparatorNode.hidden = siteCheckSummaryNode.hidden
-      ? !detail || (bridgeAttemptTimerNode.hidden && connectedDurationNode.hidden)
-      : connectedDurationNode.hidden;
+    metaSeparatorNode.hidden = bridgeAttemptTimerNode.hidden
+      || (statusDetailNode.hidden && siteCheckSummaryNode.hidden);
   }
 }
 
@@ -1868,6 +1876,13 @@ function paintConnectedDuration() {
     ? `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
     : `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   connectedDurationNode.textContent = elapsed;
+  paintExitLabel();
+}
+
+function paintExitLabel() {
+  if (!globeExitLabelNode || globeExitLabelNode.hidden || !currentExitCountry) return;
+  const duration = showConnectedDurationInExitLabel ? connectedDurationNode.textContent : "";
+  globeExitLabelNode.textContent = duration ? `${currentExitCountry} · ${duration}` : currentExitCountry;
 }
 
 function syncConnectedDuration(result) {
@@ -1884,7 +1899,7 @@ function syncConnectedDuration(result) {
     return;
   }
   connectedDurationStartedAt = timestamp;
-  connectedDurationNode.hidden = false;
+  connectedDurationNode.hidden = true;
   paintConnectedDuration();
   if (!connectedDurationInterval) connectedDurationInterval = setInterval(paintConnectedDuration, 1000);
 }

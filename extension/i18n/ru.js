@@ -172,6 +172,7 @@ module.exports = {
       "Checking sites…": "Проверка сайтов…",
       "Checking your connection": "Проверка подключения",
       "Connection verified": "Подключение проверено",
+      "Verified": "Проверено",
       "Connected · some sites may be limited": "Подключено · некоторые сайты могут быть недоступны",
       "Connected, but sites aren't loading": "Подключено, но сайты не загружаются",
       "Checking Tor connection…": "Проверка подключения Tor…",

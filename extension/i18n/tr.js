@@ -172,6 +172,7 @@ module.exports = {
       "Checking sites…": "Siteler kontrol ediliyor…",
       "Checking your connection": "Bağlantınız kontrol ediliyor",
       "Connection verified": "Bağlantı doğrulandı",
+      "Verified": "Doğrulandı",
       "Connected · some sites may be limited": "Bağlı · bazı sitelerde erişim kısıtlı olabilir",
       "Connected, but sites aren't loading": "Bağlı, ancak siteler yüklenmiyor",
       "Checking Tor connection…": "Tor bağlantısı kontrol ediliyor…",
