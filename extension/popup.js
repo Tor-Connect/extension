@@ -1488,9 +1488,8 @@ function setStatus(text, kind = "", detail = "") {
       statusNode.dataset.kind = kind;
       statusDetailNode.textContent = detail;
       statusDetailNode.hidden = !detail;
-      metaSeparatorNode.hidden = siteCheckSummaryNode.hidden
-        ? !detail || (bridgeAttemptTimerNode.hidden && connectedDurationNode.hidden)
-        : connectedDurationNode.hidden;
+      metaSeparatorNode.hidden = bridgeAttemptTimerNode.hidden
+        || (statusDetailNode.hidden && siteCheckSummaryNode.hidden);
       statusNode.style.transition = "";
       statusDetailNode.style.transition = "";
       requestAnimationFrame(() => {
@@ -1502,9 +1501,8 @@ function setStatus(text, kind = "", detail = "") {
     lastStatusDetail = detail;
     statusDetailNode.textContent = detail;
     statusDetailNode.hidden = !detail;
-    metaSeparatorNode.hidden = siteCheckSummaryNode.hidden
-      ? !detail || (bridgeAttemptTimerNode.hidden && connectedDurationNode.hidden)
-      : connectedDurationNode.hidden;
+    metaSeparatorNode.hidden = bridgeAttemptTimerNode.hidden
+      || (statusDetailNode.hidden && siteCheckSummaryNode.hidden);
   }
 }
 
