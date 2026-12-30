@@ -172,6 +172,7 @@ module.exports = {
       "Checking sites…": "سائٹس جانچی جا رہی ہیں…",
       "Checking your connection": "آپ کے کنکشن کی جانچ ہو رہی ہے",
       "Connection verified": "کنکشن کی تصدیق ہو گئی",
+      "Verified": "تصدیق شد",
       "Connected · some sites may be limited": "منسلک · کچھ سائٹس تک رسائی محدود ہو سکتی ہے",
       "Connected, but sites aren't loading": "منسلک، لیکن سائٹس لوڈ نہیں ہو رہیں",
       "Checking Tor connection…": "Tor کنکشن جانچا جا رہا ہے…",

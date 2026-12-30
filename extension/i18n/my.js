@@ -172,6 +172,7 @@ module.exports = {
       "Checking sites…": "ဆိုဒ်များ စစ်ဆေးနေသည်…",
       "Checking your connection": "သင့်ချိတ်ဆက်မှုကို စစ်ဆေးနေသည်",
       "Connection verified": "ချိတ်ဆက်မှုကို အတည်ပြုပြီးပါပြီ",
+      "Verified": "အတည်ပြုပြီး",
       "Connected · some sites may be limited": "ချိတ်ဆက်ထားသည် · အချို့ဆိုက်များကို ဝင်ရောက်ရာတွင် ကန့်သတ်ချက်ရှိနိုင်သည်",
       "Connected, but sites aren't loading": "ချိတ်ဆက်ထားသော်လည်း ဆိုက်များ မဖွင့်နိုင်ပါ",
       "Checking Tor connection…": "Tor ချိတ်ဆက်မှု စစ်ဆေးနေသည်…",

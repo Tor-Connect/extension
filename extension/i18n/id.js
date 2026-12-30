@@ -172,6 +172,7 @@ module.exports = {
       "Checking sites…": "Memeriksa situs…",
       "Checking your connection": "Memeriksa koneksi Anda",
       "Connection verified": "Koneksi terverifikasi",
+      "Verified": "Terverifikasi",
       "Connected · some sites may be limited": "Terhubung · beberapa situs mungkin terbatas",
       "Connected, but sites aren't loading": "Terhubung, tetapi situs tidak dapat dimuat",
       "Checking Tor connection…": "Memeriksa koneksi Tor…",
